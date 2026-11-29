@@ -73,7 +73,7 @@ where
 {
     pub fn new(iter: I) -> Deserializer<'event, I> {
         Deserializer {
-            events: DepthLimited::new(iter.into_iter()).peekable(),
+            events: DepthLimited::new(iter.into_iter(), stream::MAX_DEPTH).peekable(),
             option_mode: OptionMode::Root,
             in_plist_value: false,
         }
@@ -447,15 +447,7 @@ pub fn from_value<T: de::DeserializeOwned>(value: &Value) -> Result<T, Error> {
 pub(crate) fn from_stream<'event, T: de::DeserializeOwned>(
     stream: impl IntoIterator<Item = Result<Event<'event>, Error>>,
 ) -> Result<T, Error> {
-    finish_deserialization(Deserializer::new(stream))
-}
-
-fn finish_deserialization<'event, T: de::DeserializeOwned, I>(
-    mut de: Deserializer<'event, I>,
-) -> Result<T, Error>
-where
-    I: IntoIterator<Item = Result<Event<'event>, Error>>,
-{
+    let mut de = Deserializer::new(stream);
     let value = de::Deserialize::deserialize(&mut de)?;
 
     // TODO: Ideally this check would be inside the `Deserializer` implementation.
