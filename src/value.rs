@@ -9,8 +9,8 @@ use crate::{
     Date, Dictionary, Integer, Uid,
     error::{self, Error, ErrorKind, EventKind},
     stream::{
-        AsciiReader, BinaryWriter, Event, Events, Reader, Writer, XmlReader, XmlWriteOptions,
-        XmlWriter, private,
+        AsciiReader, BinaryWriter, DepthLimited, Event, Events, Reader, Writer, XmlReader,
+        XmlWriteOptions, XmlWriter, private,
     },
 };
 
@@ -126,7 +126,7 @@ impl Value {
     where
         T: IntoIterator<Item = Result<Event<'event>, Error>>,
     {
-        Builder::build(events.into_iter())
+        Builder::build(DepthLimited::new(events.into_iter(), crate::stream::MAX_DEPTH))
     }
 
     /// Builds a single `Value` from an `Event` iterator.
@@ -136,7 +136,7 @@ impl Value {
     where
         T: IntoIterator<Item = Result<Event<'event>, Error>>,
     {
-        Builder::build(events.into_iter())
+        Builder::build(DepthLimited::new(events.into_iter(), crate::stream::MAX_DEPTH))
     }
 
     /// Converts a `Value` into an `Event` iterator.

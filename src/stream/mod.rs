@@ -75,6 +75,51 @@ pub enum Event<'a> {
 /// keep that code a bit clearer.
 pub type OwnedEvent = Event<'static>;
 
+/// An event stream that limits the nesting depth of arrays and dictionaries.
+pub struct DepthLimited<I> {
+    iter: I,
+    depth: u32,
+    max_depth: u32,
+}
+
+/// The default nesting limit for reading values and Serde deserialization.
+pub(crate) const MAX_DEPTH: u32 = 128;
+
+impl<I> DepthLimited<I> {
+    /// Creates an adapter with the given maximum collection depth.
+    /// The root collection counts as one level; scalars add no depth.
+    pub fn new(iter: I, max_depth: u32) -> Self {
+        Self {
+            iter,
+            depth: 0,
+            max_depth,
+        }
+    }
+}
+
+impl<'a, I> Iterator for DepthLimited<I>
+where
+    I: Iterator<Item = Result<Event<'a>, Error>>,
+{
+    type Item = Result<Event<'a>, Error>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let event = self.iter.next()?;
+        match &event {
+            Ok(Event::StartArray(_)) | Ok(Event::StartDictionary(_)) => {
+                if self.depth == self.max_depth {
+                    let max = self.max_depth;
+                    return Some(Err(ErrorKind::DepthLimit { max }.without_position()));
+                }
+                self.depth += 1;
+            }
+            Ok(Event::EndCollection) => self.depth = self.depth.saturating_sub(1),
+            _ => {}
+        }
+        Some(event)
+    }
+}
+
 /// An `Event` stream returned by `Value::into_events`.
 pub struct Events<'a> {
     stack: Vec<StackItem<'a>>,
@@ -438,5 +483,70 @@ mod tests {
 
         assert!(matches!(streaming_parser.0, ReaderInner::Ascii(_)));
         assert_eq!(events.unwrap(), ANIMALS_PLIST_EVENTS);
+    }
+}
+
+#[cfg(test)]
+mod depth_limit_tests {
+    use super::*;
+    use crate::error::ErrorKind;
+
+    fn starts(count: u32) -> impl Iterator<Item = Result<Event<'static>, Error>> {
+        (0..count).map(|_| Ok(Event::StartArray(None)))
+    }
+
+    #[test]
+    fn allows_maximum_depth() {
+        let mut events = DepthLimited::new(starts(128), 128);
+        for _ in 0..128 {
+            assert!(events.next().unwrap().is_ok());
+        }
+    }
+
+    #[test]
+    fn rejects_deeper_nesting() {
+        let mut events = DepthLimited::new(starts(129), 128);
+        for _ in 0..128 {
+            events.next().unwrap().unwrap();
+        }
+        let error = events.next().unwrap().unwrap_err();
+        assert!(matches!(error.kind(), ErrorKind::DepthLimit { max: 128 }));
+    }
+
+    #[test]
+    fn counts_dictionaries() {
+        let events = (0..129).map(|_| Ok(Event::StartDictionary(None)));
+        let mut events = DepthLimited::new(events, 128);
+        for _ in 0..128 {
+            events.next().unwrap().unwrap();
+        }
+        let error = events.next().unwrap().unwrap_err();
+        assert!(matches!(error.kind(), ErrorKind::DepthLimit { max: 128 }));
+    }
+
+    #[test]
+    fn closed_collections_do_not_accumulate() {
+        let events = (0..200).flat_map(|_| [Ok(Event::StartArray(None)), Ok(Event::EndCollection)]);
+        let mut events = DepthLimited::new(events, 128);
+        for _ in 0..400 {
+            assert!(events.next().unwrap().is_ok());
+        }
+    }
+
+    #[test]
+    fn respects_custom_depth_with_mixed_collections() {
+        let events = [
+            Ok(Event::StartArray(None)),
+            Ok(Event::StartDictionary(None)),
+            Ok(Event::EndCollection),
+            Ok(Event::StartArray(None)),
+            Ok(Event::StartDictionary(None)),
+        ];
+        let mut events = DepthLimited::new(events.into_iter(), 2);
+        for _ in 0..4 {
+            events.next().unwrap().unwrap();
+        }
+        let error = events.next().unwrap().unwrap_err();
+        assert!(matches!(error.kind(), ErrorKind::DepthLimit { max: 2 }));
     }
 }

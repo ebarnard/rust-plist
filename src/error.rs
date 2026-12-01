@@ -21,6 +21,11 @@ pub(crate) struct ErrorImpl {
 pub(crate) enum ErrorKind {
     UnexpectedEof,
     UnexpectedEndOfEventStream,
+    DepthLimit {
+        // Used by the `Debug` implementation.
+        #[allow(dead_code)]
+        max: u32,
+    },
     UnexpectedEventType {
         // Used by the `Debug` implementation.
         #[allow(dead_code)]

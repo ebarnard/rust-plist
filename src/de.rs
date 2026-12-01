@@ -16,7 +16,7 @@ use crate::{
     Value,
     date::serde_impls::DATE_NEWTYPE_STRUCT_NAME,
     error::{self, Error, ErrorKind, EventKind},
-    stream::{self, Event},
+    stream::{self, DepthLimited, Event},
     uid::serde_impls::UID_NEWTYPE_STRUCT_NAME,
     value::serde_impls::VALUE_NEWTYPE_STRUCT_NAME,
 };
@@ -62,7 +62,7 @@ pub struct Deserializer<'event, I>
 where
     I: IntoIterator<Item = Result<Event<'event>, Error>>,
 {
-    events: Peekable<<I as IntoIterator>::IntoIter>,
+    events: Peekable<DepthLimited<<I as IntoIterator>::IntoIter>>,
     option_mode: OptionMode,
     in_plist_value: bool,
 }
@@ -73,7 +73,7 @@ where
 {
     pub fn new(iter: I) -> Deserializer<'event, I> {
         Deserializer {
-            events: iter.into_iter().peekable(),
+            events: DepthLimited::new(iter.into_iter(), stream::MAX_DEPTH).peekable(),
             option_mode: OptionMode::Root,
             in_plist_value: false,
         }
@@ -409,8 +409,7 @@ where
 
 /// Deserializes an instance of type `T` from a byte slice.
 pub fn from_bytes<T: de::DeserializeOwned>(bytes: &[u8]) -> Result<T, Error> {
-    let cursor = Cursor::new(bytes);
-    from_reader(cursor)
+    from_reader(Cursor::new(bytes))
 }
 
 /// Deserializes an instance of type `T` from a plist file of any encoding.
