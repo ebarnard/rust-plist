@@ -123,6 +123,7 @@ impl<R: BufRead> ReaderState<R> {
         loop {
             match self.read_xml_event(buffer)? {
                 XmlEvent::Text(text) => content.push_str(text.as_ref()),
+                XmlEvent::CData(text) => content.push_str(text.as_ref()),
                 XmlEvent::GeneralRef(bytes) => {
                     if let Some(ch) = bytes
                         .resolve_char_ref()
@@ -143,7 +144,6 @@ impl<R: BufRead> ReaderState<R> {
                 XmlEvent::PI(_)
                 | XmlEvent::Empty(_)
                 | XmlEvent::Comment(_)
-                | XmlEvent::CData(_)
                 | XmlEvent::Decl(_)
                 | XmlEvent::DocType(_) => {
                     // skip
@@ -296,6 +296,28 @@ mod tests {
         ];
 
         assert_eq!(events.unwrap(), comparison);
+    }
+
+    #[test]
+    fn cdata_content() {
+        let xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+            <plist version=\"1.0\"><dict>\
+            <key><![CDATA[k]]></key><string>a<![CDATA[<b>&]]>c</string>\
+            <key>d</key><data><![CDATA[AAEC AwQF]]></data>\
+            </dict></plist>";
+        let events: Result<Vec<_>, _> = XmlReader::new(std::io::Cursor::new(xml)).collect();
+
+        assert_eq!(
+            events.unwrap(),
+            vec![
+                StartDictionary(None),
+                String("k".into()),
+                String("a<b>&c".into()),
+                String("d".into()),
+                Data(vec![0, 1, 2, 3, 4, 5].into()),
+                EndCollection,
+            ]
+        );
     }
 
     #[test]
