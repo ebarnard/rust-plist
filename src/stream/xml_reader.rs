@@ -118,12 +118,16 @@ impl<R: BufRead> ReaderState<R> {
         event.map_err(|err| ErrorKind::from(err).with_position(pos))
     }
 
-    fn read_content(&mut self, buffer: &mut Vec<u8>) -> Result<String, Error> {
+    /// Reads the text content of an element up to its closing tag.
+    ///
+    /// CDATA sections are included only if `allow_cdata` is set, and are skipped otherwise. Apple's
+    /// Swift Foundation parser only accepts CDATA in `<string>` and `<key>`.
+    fn read_content(&mut self, buffer: &mut Vec<u8>, allow_cdata: bool) -> Result<String, Error> {
         let mut content = String::new();
         loop {
             match self.read_xml_event(buffer)? {
                 XmlEvent::Text(text) => content.push_str(text.as_ref()),
-                XmlEvent::CData(text) => content.push_str(text.as_ref()),
+                XmlEvent::CData(text) if allow_cdata => content.push_str(text.as_ref()),
                 XmlEvent::GeneralRef(bytes) => {
                     if let Some(ch) = bytes
                         .resolve_char_ref()
@@ -144,6 +148,7 @@ impl<R: BufRead> ReaderState<R> {
                 XmlEvent::PI(_)
                 | XmlEvent::Empty(_)
                 | XmlEvent::Comment(_)
+                | XmlEvent::CData(_)
                 | XmlEvent::Decl(_)
                 | XmlEvent::DocType(_) => {
                     // skip
@@ -164,11 +169,11 @@ impl<R: BufRead> ReaderState<R> {
                         "dict" => return Ok(ReadResult::Event(Event::StartDictionary(None))),
                         "key" => {
                             return Ok(ReadResult::Event(Event::String(
-                                self.read_content(buffer)?.into(),
+                                self.read_content(buffer, true)?.into(),
                             )));
                         }
                         "data" => {
-                            let mut encoded = self.read_content(buffer)?;
+                            let mut encoded = self.read_content(buffer, false)?;
                             // Strip whitespace and line endings from input string
                             encoded.retain(|c| !c.is_ascii_whitespace());
                             let data = base64_standard
@@ -177,13 +182,13 @@ impl<R: BufRead> ReaderState<R> {
                             return Ok(ReadResult::Event(Event::Data(data.into())));
                         }
                         "date" => {
-                            let s = self.read_content(buffer)?;
+                            let s = self.read_content(buffer, false)?;
                             let date = Date::from_xml_format(&s)
                                 .map_err(|_| self.with_pos(ErrorKind::InvalidDateString))?;
                             return Ok(ReadResult::Event(Event::Date(date)));
                         }
                         "integer" => {
-                            let s = self.read_content(buffer)?;
+                            let s = self.read_content(buffer, false)?;
                             match Integer::from_str(&s) {
                                 Ok(i) => return Ok(ReadResult::Event(Event::Integer(i))),
                                 Err(_) => {
@@ -192,7 +197,7 @@ impl<R: BufRead> ReaderState<R> {
                             }
                         }
                         "real" => {
-                            let s = self.read_content(buffer)?;
+                            let s = self.read_content(buffer, false)?;
                             match s.parse() {
                                 Ok(f) => return Ok(ReadResult::Event(Event::Real(f))),
                                 Err(_) => return Err(self.with_pos(ErrorKind::InvalidRealString)),
@@ -200,7 +205,7 @@ impl<R: BufRead> ReaderState<R> {
                         }
                         "string" => {
                             return Ok(ReadResult::Event(Event::String(
-                                self.read_content(buffer)?.into(),
+                                self.read_content(buffer, true)?.into(),
                             )));
                         }
                         "true" => return Ok(ReadResult::Event(Event::Boolean(true))),
@@ -250,7 +255,10 @@ impl<R: BufRead> ReaderState<R> {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs::File, io::BufReader};
+    use std::{
+        fs::File,
+        io::{BufReader, Cursor},
+    };
 
     use super::*;
     use crate::stream::Event::*;
@@ -300,12 +308,16 @@ mod tests {
 
     #[test]
     fn cdata_content() {
-        let xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
-            <plist version=\"1.0\"><dict>\
-            <key><![CDATA[k]]></key><string>a<![CDATA[<b>&]]>c</string>\
-            <key>d</key><data><![CDATA[AAEC AwQF]]></data>\
-            </dict></plist>";
-        let events: Result<Vec<_>, _> = XmlReader::new(std::io::Cursor::new(xml)).collect();
+        let xml = r#"
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0">
+            <dict>
+                <key><![CDATA[k]]></key>
+                <string>a<![CDATA[<b>&]]>c</string>
+            </dict>
+            </plist>
+        "#;
+        let events: Result<Vec<_>, _> = XmlReader::new(Cursor::new(xml)).collect();
 
         assert_eq!(
             events.unwrap(),
@@ -313,8 +325,6 @@ mod tests {
                 StartDictionary(None),
                 String("k".into()),
                 String("a<b>&c".into()),
-                String("d".into()),
-                Data(vec![0, 1, 2, 3, 4, 5].into()),
                 EndCollection,
             ]
         );
