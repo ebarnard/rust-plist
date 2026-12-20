@@ -21,10 +21,10 @@ base64 = "0.23.1"
 time = { version = "0.3.47", features = ["parsing", "formatting"] }
 indexmap = "2.14.0"
 quick_xml = { package = "quick-xml", version = "0.42.0" }
-serde = { version = "1.0.2", optional = true }
+serde = { version = "1.0.228", optional = true }
 
 [dev-dependencies]
-serde_derive = { version = "1.0.2" }
+serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.8.21"
 trybuild = { version = "1.0.116", features = ["diff"] }
 macrotest = "1.2.1"

@@ -12,8 +12,7 @@ use crate::stream::xml_encode_data_base64;
 ///
 /// ```rust
 /// extern crate plist;
-/// #[macro_use]
-/// extern crate serde_derive;
+/// use serde::{Deserialize, Serialize};
 ///
 /// # fn main() {
 /// #[derive(Deserialize, Serialize)]

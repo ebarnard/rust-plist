@@ -24,8 +24,7 @@
 //! ```rust
 //! extern crate plist;
 //! # #[cfg(feature = "serde")]
-//! #[macro_use]
-//! extern crate serde_derive;
+//! use serde::Deserialize;
 //!
 //! # #[cfg(feature = "serde")]
 //! # fn main() {
@@ -125,10 +124,6 @@ pub use self::{
         to_writer_xml_with_options,
     },
 };
-
-#[cfg(all(test, feature = "serde"))]
-#[macro_use]
-extern crate serde_derive;
 
 #[cfg(all(test, feature = "serde"))]
 mod serde_tests;
