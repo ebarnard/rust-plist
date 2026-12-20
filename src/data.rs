@@ -11,10 +11,8 @@ use crate::stream::xml_encode_data_base64;
 /// ## Examples
 ///
 /// ```rust
-/// extern crate plist;
 /// use serde::{Deserialize, Serialize};
 ///
-/// # fn main() {
 /// #[derive(Deserialize, Serialize)]
 /// struct Info {
 ///     blob: plist::Data,
@@ -30,7 +28,6 @@ use crate::stream::xml_encode_data_base64;
 ///     .expect("deserialize from xml");
 ///
 /// assert_eq!(actual.blob, expected.blob);
-/// # }
 /// ```
 #[derive(Clone, PartialEq, Eq)]
 pub struct Data {
