@@ -5,12 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.11.0] - 2026-12-20
 
 ### Changed
+- Add the `stream::DepthLimited` event iterator adapter behind the `enable_unstable_features_that_may_break_with_minor_version_bumps` feature (#220).
 - Update `serde` to v1.0.228 (#228).
 
 ### Fixed
+- Reject plists nested more than 128 levels deep when reading a `Value` or deserializing with Serde, instead of overflowing the stack (#220).
 - Read CDATA sections in XML plist `<string>` and `<key>` elements instead of dropping them, and reject CDATA elsewhere, matching Apple's Swift Foundation parser (#226, #227).
 
 ## [1.10.5] - 2026-11-27
@@ -100,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update `quick-xml` to v0.37.
 
+[1.11.0]: https://github.com/ebarnard/rust-plist/compare/v1.10.5...v1.11.0
 [1.10.5]: https://github.com/ebarnard/rust-plist/compare/v1.10.4...v1.10.5
 [1.10.4]: https://github.com/ebarnard/rust-plist/compare/v1.10.3...v1.10.4
 [1.10.3]: https://github.com/ebarnard/rust-plist/compare/v1.10.2...v1.10.3
