@@ -49,6 +49,7 @@ pub(crate) enum ErrorKind {
     UnclosedXmlElement,
     UnexpectedXmlCharactersExpectedElement,
     UnexpectedXmlOpeningTag,
+    UnexpectedXmlCData,
     UnknownXmlElement,
     InvalidXmlSyntax,
     InvalidXmlUtf8,

@@ -120,14 +120,16 @@ impl<R: BufRead> ReaderState<R> {
 
     /// Reads the text content of an element up to its closing tag.
     ///
-    /// CDATA sections are included only if `allow_cdata` is set, and are skipped otherwise. Apple's
-    /// Swift Foundation parser only accepts CDATA in `<string>` and `<key>`.
+    /// CDATA sections are included if `allow_cdata` is set, and are an error otherwise. Apple's
+    /// Swift Foundation parser only accepts CDATA in `<string>` and `<key>`. CoreFoundation's older
+    /// parser also accepts it in `<real>`, but we match Swift Foundation.
     fn read_content(&mut self, buffer: &mut Vec<u8>, allow_cdata: bool) -> Result<String, Error> {
         let mut content = String::new();
         loop {
             match self.read_xml_event(buffer)? {
                 XmlEvent::Text(text) => content.push_str(text.as_ref()),
                 XmlEvent::CData(text) if allow_cdata => content.push_str(text.as_ref()),
+                XmlEvent::CData(_) => return Err(self.with_pos(ErrorKind::UnexpectedXmlCData)),
                 XmlEvent::GeneralRef(bytes) => {
                     if let Some(ch) = bytes
                         .resolve_char_ref()
@@ -148,7 +150,6 @@ impl<R: BufRead> ReaderState<R> {
                 XmlEvent::PI(_)
                 | XmlEvent::Empty(_)
                 | XmlEvent::Comment(_)
-                | XmlEvent::CData(_)
                 | XmlEvent::Decl(_)
                 | XmlEvent::DocType(_) => {
                     // skip
@@ -307,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn cdata_content() {
+    fn cdata_in_key_and_string_accepted() {
         let xml = r#"
             <?xml version="1.0" encoding="UTF-8"?>
             <plist version="1.0">
@@ -328,6 +329,53 @@ mod tests {
                 EndCollection,
             ]
         );
+    }
+
+    /// Asserts that a plist whose root element is `element` fails to parse because of CDATA.
+    fn assert_cdata_rejected(element: &str) {
+        let xml = format!(
+            r#"
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0">
+            {element}
+            </plist>
+            "#
+        );
+        let events: Result<Vec<_>, _> = XmlReader::new(Cursor::new(xml)).collect();
+        let err = events.expect_err("CDATA should be rejected");
+
+        assert!(
+            matches!(err.kind(), ErrorKind::UnexpectedXmlCData),
+            "{element}: {err:?}"
+        );
+    }
+
+    #[test]
+    fn cdata_in_data_rejected() {
+        assert_cdata_rejected("<data><![CDATA[AAEC]]></data>");
+        assert_cdata_rejected("<data>AAEC<![CDATA[AwQF]]></data>");
+        assert_cdata_rejected("<data>AAEC<![CDATA[]]></data>");
+    }
+
+    #[test]
+    fn cdata_in_date_rejected() {
+        assert_cdata_rejected("<date><![CDATA[2020-01-01T00:00:00Z]]></date>");
+        assert_cdata_rejected("<date>2020-01-01<![CDATA[T00:00:00Z]]></date>");
+        assert_cdata_rejected("<date>2020-01-01T00:00:00Z<![CDATA[]]></date>");
+    }
+
+    #[test]
+    fn cdata_in_integer_rejected() {
+        assert_cdata_rejected("<integer><![CDATA[42]]></integer>");
+        assert_cdata_rejected("<integer>4<![CDATA[2]]></integer>");
+        assert_cdata_rejected("<integer>42<![CDATA[]]></integer>");
+    }
+
+    #[test]
+    fn cdata_in_real_rejected() {
+        assert_cdata_rejected("<real><![CDATA[1.5]]></real>");
+        assert_cdata_rejected("<real>1<![CDATA[.5]]></real>");
+        assert_cdata_rejected("<real>1.5<![CDATA[]]></real>");
     }
 
     #[test]
