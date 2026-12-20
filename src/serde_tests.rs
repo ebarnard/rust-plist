@@ -1,7 +1,4 @@
-use serde::{
-    de::{Deserialize, DeserializeOwned},
-    ser::Serialize,
-};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{borrow::Cow, collections::BTreeMap, fmt::Debug, fs::File, io::Cursor};
 
 use crate::{

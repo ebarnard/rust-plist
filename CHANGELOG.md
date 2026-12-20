@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Update `serde` to v1.0.228 (#228).
+
 ### Fixed
 - Read CDATA sections in XML plist `<string>` and `<key>` elements instead of dropping them, and reject CDATA elsewhere, matching Apple's Swift Foundation parser (#226, #227).
 
