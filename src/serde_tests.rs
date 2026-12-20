@@ -42,7 +42,7 @@ impl Writer for VecWriter {
         Ok(())
     }
 
-    fn write_data(&mut self, value: Cow<[u8]>) -> Result<(), Error> {
+    fn write_data(&mut self, value: Cow<'_, [u8]>) -> Result<(), Error> {
         self.events
             .push(Event::Data(Cow::Owned(value.into_owned())));
         Ok(())
@@ -63,7 +63,7 @@ impl Writer for VecWriter {
         Ok(())
     }
 
-    fn write_string(&mut self, value: Cow<str>) -> Result<(), Error> {
+    fn write_string(&mut self, value: Cow<'_, str>) -> Result<(), Error> {
         self.events
             .push(Event::String(Cow::Owned(value.into_owned())));
         Ok(())
@@ -81,12 +81,12 @@ fn new_serializer() -> Serializer<VecWriter> {
     Serializer::new(VecWriter::new())
 }
 
-fn new_deserializer(events: Vec<Event>) -> Deserializer<Vec<Result<Event, Error>>> {
+fn new_deserializer(events: Vec<Event<'_>>) -> Deserializer<'_, Vec<Result<Event<'_>, Error>>> {
     let result_events = events.into_iter().map(Ok).collect();
     Deserializer::new(result_events)
 }
 
-fn assert_roundtrip<T>(obj: T, expected_events: &[Event], roundtrip_value: bool)
+fn assert_roundtrip<T>(obj: T, expected_events: &[Event<'_>], roundtrip_value: bool)
 where
     T: Debug + DeserializeOwned + PartialEq + Serialize,
 {

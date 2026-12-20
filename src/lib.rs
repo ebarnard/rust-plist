@@ -59,8 +59,7 @@
 //! specify a tilde requirement e.g. `plist = "~1.0.3"` in your `Cargo.toml` so that the plist
 //! crate is not automatically updated to version 1.1.
 
-#![deny(warnings)] // Treat all warnings as errors
-#![deny(rustdoc::broken_intra_doc_links)]
+#![warn(redundant_imports, rust_2018_idioms, unused_qualifications)]
 
 pub mod dictionary;
 
@@ -89,9 +88,6 @@ pub use uid::Uid;
 pub use value::Value;
 
 // Optional serde module
-#[cfg(feature = "serde")]
-#[macro_use]
-extern crate serde;
 #[cfg(feature = "serde")]
 mod de;
 #[cfg(feature = "serde")]

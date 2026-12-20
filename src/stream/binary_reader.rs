@@ -1,7 +1,6 @@
 use std::{
     cmp,
     io::{self, Read, Seek, SeekFrom},
-    mem,
 };
 
 use crate::{
@@ -212,7 +211,7 @@ impl<R: Read + Seek> BinaryReader<R> {
 
     /// Reads `len` bytes from the reader.
     fn read_data(&mut self, len: u64) -> Result<Vec<u8>, Error> {
-        let (mut data, len) = self.allocate_vec_for_read(len, mem::size_of::<u8>())?;
+        let (mut data, len) = self.allocate_vec_for_read(len, size_of::<u8>())?;
         data.resize(len, 0);
         self.reader.read_all(&mut data)?;
         Ok(data)
@@ -225,11 +224,11 @@ impl<R: Read + Seek> BinaryReader<R> {
 
         // Check that the read is in bounds and pre-allocate memory assuming the string is
         // ASCII.
-        let (string, len) = self.allocate_vec_for_read(len, mem::size_of::<u16>())?;
+        let (string, len) = self.allocate_vec_for_read(len, size_of::<u16>())?;
         let mut string = String::from_utf8(string).expect("string is pre-allocated but empty");
 
         let mut pending = None;
-        self.read_chunked(len, mem::size_of::<u16>(), |this, buf| {
+        self.read_chunked(len, size_of::<u16>(), |this, buf| {
             let mut extend = |pending: Option<u16>, buf| -> Result<(), Error> {
                 let units = as_chunks_exact(buf).map(u16::from_be_bytes);
                 for c in char::decode_utf16(pending.into_iter().chain(units)) {
@@ -523,7 +522,7 @@ impl<R: Read + Seek> Iterator for BinaryReader<R> {
     }
 }
 
-fn encode_event(event: &Event, original_tag: u8, offset: u64) -> (u8, u64) {
+fn encode_event(event: &Event<'_>, original_tag: u8, offset: u64) -> (u8, u64) {
     fn to_content(bytes: &[u8]) -> u64 {
         let mut buf = [0; 8];
         buf[..bytes.len()].copy_from_slice(bytes);
@@ -599,13 +598,13 @@ fn as_chunks_exact<const N: usize>(buf: &[u8]) -> impl Iterator<Item = [u8; N]> 
 mod tests {
     use std::{
         fs::File,
-        io::{self, Cursor, Read, Seek, SeekFrom},
+        io::{self, Cursor},
     };
 
     use super::*;
 
     /// The number of UTF-16 code units `read_utf16_string` reads at a time.
-    const UTF16_CHUNK_LEN: usize = READ_BUF_LEN / mem::size_of::<u16>();
+    const UTF16_CHUNK_LEN: usize = READ_BUF_LEN / size_of::<u16>();
 
     // U+1F600 GRINNING FACE as a surrogate pair.
     const UTF16_GRINNING_FACE_HIGH: u16 = 0xd83d;
@@ -662,7 +661,7 @@ mod tests {
 
         let reader = File::open("./tests/data/binary.plist").unwrap();
         let streaming_parser = BinaryReader::new(reader);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(Some(13)),
@@ -707,13 +706,11 @@ mod tests {
     fn utf16_plist() {
         let reader = File::open("./tests/data/utf16_bplist.plist").unwrap();
         let streaming_parser = BinaryReader::new(reader);
-        let mut events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let mut events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         assert_eq!(events[2], Event::String("\u{2605} or better".into()));
 
-        let poem = if let Event::String(ref mut poem) = events[4] {
-            poem
-        } else {
+        let Event::String(poem) = &mut events[4] else {
             panic!("not a string")
         };
         assert_eq!(poem.len(), 643);
@@ -860,7 +857,7 @@ mod tests {
     fn nskeyedarchiver_plist() {
         let reader = File::open("./tests/data/binary_NSKeyedArchiver.plist").unwrap();
         let streaming_parser = BinaryReader::new(reader);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         assert_eq!(events[10], Event::Uid(Uid::new(4)));
         assert_eq!(events[12], Event::Uid(Uid::new(2)));
@@ -873,7 +870,7 @@ mod tests {
         let reader =
             File::open("./tests/data/binary_three_byte_integer_offset_table.plist").unwrap();
         let streaming_parser = BinaryReader::new(reader);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         assert_eq!(events[0], Event::StartDictionary(Some(4)));
         assert_eq!(events[1], Event::String("data".into()));
@@ -888,7 +885,7 @@ mod tests {
         let mut reader = IoCounter::new(Cursor::new(data));
 
         let streaming_parser = BinaryReader::new(&mut reader);
-        let events: Result<Vec<Event>, _> = streaming_parser.collect();
+        let events: Result<Vec<OwnedEvent>, _> = streaming_parser.collect();
 
         assert!(events.is_ok());
         assert_eq!(reader.reads, 71);
@@ -904,7 +901,7 @@ mod tests {
         let mut reader = IoCounter::new(Cursor::new(data));
 
         let streaming_parser = BinaryReader::new(&mut reader);
-        let events: Result<Vec<Event>, _> = streaming_parser.collect();
+        let events: Result<Vec<OwnedEvent>, _> = streaming_parser.collect();
 
         assert!(events.is_ok());
         assert_eq!(reader.reads, 56214);
@@ -963,7 +960,7 @@ mod tests {
         let events = [
             Event::StartArray(Some(1)),
             Event::StartDictionary(Some(1)),
-            Event::Date(super::Date::from_xml_format("1981-05-16T11:32:06Z").unwrap()),
+            Event::Date(Date::from_xml_format("1981-05-16T11:32:06Z").unwrap()),
             Event::Data(vec![1, 2, 3, 4, 5, 6, 7, 8, 9].into()),
             Event::String("123456789".into()),
             // 3 characters but 9 bytes of UTF-8

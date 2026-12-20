@@ -19,7 +19,7 @@ impl Uid {
 }
 
 impl fmt::Debug for Uid {
-    fn fmt(&self, f: &mut fmt::Formatter) -> Result<(), fmt::Error> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         self.value.fmt(f)
     }
 }
@@ -50,7 +50,7 @@ pub mod serde_impls {
     impl<'de> Visitor<'de> for UidNewtypeVisitor {
         type Value = Uid;
 
-        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             formatter.write_str("a plist uid")
         }
 
@@ -74,7 +74,7 @@ pub mod serde_impls {
     impl Visitor<'_> for UidU64Visitor {
         type Value = Uid;
 
-        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             formatter.write_str("a plist uid")
         }
 

@@ -87,7 +87,7 @@ impl Date {
 }
 
 impl fmt::Debug for Date {
-    fn fmt(&self, f: &mut fmt::Formatter) -> Result<(), fmt::Error> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         write!(f, "{}", self.to_xml_format())
     }
 }
@@ -139,7 +139,7 @@ pub mod serde_impls {
     impl<'de> Visitor<'de> for DateNewtypeVisitor {
         type Value = Date;
 
-        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             formatter.write_str("a plist date newtype")
         }
 
@@ -163,7 +163,7 @@ pub mod serde_impls {
     impl Visitor<'_> for DateStrVisitor {
         type Value = Date;
 
-        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             formatter.write_str("a plist date string")
         }
 

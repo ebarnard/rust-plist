@@ -198,7 +198,7 @@ impl<W: Write> BinaryWriter<W> {
         Ok(())
     }
 
-    fn write_value(&mut self, value: Value) -> Result<(), Error> {
+    fn write_value(&mut self, value: Value<'_>) -> Result<(), Error> {
         let expecting_dictionary_key = self.expecting_dictionary_key();
 
         // Ensure that all dictionary keys are strings.
@@ -551,7 +551,7 @@ impl<W: Write> Writer for BinaryWriter<W> {
     fn write_boolean(&mut self, value: bool) -> Result<(), Error> {
         self.write_value(Value::Boolean(value))
     }
-    fn write_data(&mut self, value: Cow<[u8]>) -> Result<(), Error> {
+    fn write_data(&mut self, value: Cow<'_, [u8]>) -> Result<(), Error> {
         self.write_value(Value::Data(value))
     }
     fn write_date(&mut self, value: Date) -> Result<(), Error> {
@@ -563,7 +563,7 @@ impl<W: Write> Writer for BinaryWriter<W> {
     fn write_real(&mut self, value: f64) -> Result<(), Error> {
         self.write_value(Value::Real(value.to_bits()))
     }
-    fn write_string(&mut self, value: Cow<str>) -> Result<(), Error> {
+    fn write_string(&mut self, value: Cow<'_, str>) -> Result<(), Error> {
         self.write_value(Value::String(value))
     }
     fn write_uid(&mut self, value: Uid) -> Result<(), Error> {

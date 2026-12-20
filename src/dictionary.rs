@@ -167,10 +167,10 @@ impl Dictionary {
 /// #
 /// # let val = &Value::String("".to_owned());
 /// # let _ =
-/// match *val {
-///     Value::Array(ref arr) => arr[0].as_string(),
-///     Value::Dictionary(ref dict) => dict["type"].as_string(),
-///     Value::String(ref s) => Some(s.as_str()),
+/// match val {
+///     Value::Array(arr) => arr[0].as_string(),
+///     Value::Dictionary(dict) => dict["type"].as_string(),
+///     Value::String(s) => Some(s.as_str()),
 ///     _ => None,
 /// }
 /// # ;
@@ -200,7 +200,7 @@ impl ops::IndexMut<&str> for Dictionary {
 
 impl Debug for Dictionary {
     #[inline]
-    fn fmt(&self, formatter: &mut fmt::Formatter) -> Result<(), fmt::Error> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         self.map.fmt(formatter)
     }
 }
@@ -309,9 +309,9 @@ impl<'a> Entry<'a> {
     /// assert_eq!(dict.entry("serde").key(), &"serde");
     /// ```
     pub fn key(&self) -> &String {
-        match *self {
-            Entry::Vacant(ref e) => e.key(),
-            Entry::Occupied(ref e) => e.key(),
+        match self {
+            Entry::Vacant(e) => e.key(),
+            Entry::Occupied(e) => e.key(),
         }
     }
 
@@ -666,7 +666,7 @@ pub mod serde_impls {
             impl<'de> de::Visitor<'de> for Visitor {
                 type Value = Dictionary;
 
-                fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                     formatter.write_str("a map")
                 }
 
