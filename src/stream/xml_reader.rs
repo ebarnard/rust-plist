@@ -243,10 +243,9 @@ impl<R: BufRead> ReaderState<R> {
                     }
                     return Err(self.with_pos(ErrorKind::UnexpectedXmlCharactersExpectedElement));
                 }
-                XmlEvent::PI(_)
-                | XmlEvent::CData(_)
-                | XmlEvent::Comment(_)
-                | XmlEvent::Empty(_) => {
+                // Reject CDATA outside of text content to match Swift Foundation.
+                XmlEvent::CData(_) => return Err(self.with_pos(ErrorKind::UnexpectedXmlCData)),
+                XmlEvent::PI(_) | XmlEvent::Comment(_) | XmlEvent::Empty(_) => {
                     // skip
                 }
             }
@@ -331,51 +330,100 @@ mod tests {
         );
     }
 
+    /// Asserts that the whole XML document `xml` fails to parse because of CDATA.
+    fn assert_cdata_rejected(xml: &str) {
+        let events: Result<Vec<_>, _> = XmlReader::new(Cursor::new(xml)).collect();
+        let err = events.expect_err("CDATA should be rejected");
+
+        assert!(
+            matches!(err.kind(), ErrorKind::UnexpectedXmlCData),
+            "{xml}: {err:?}"
+        );
+    }
+
     /// Asserts that a plist whose root element is `element` fails to parse because of CDATA.
-    fn assert_cdata_rejected(element: &str) {
-        let xml = format!(
+    fn assert_cdata_in_plist_rejected(element: &str) {
+        assert_cdata_rejected(&format!(
             r#"
             <?xml version="1.0" encoding="UTF-8"?>
             <plist version="1.0">
             {element}
             </plist>
             "#
-        );
-        let events: Result<Vec<_>, _> = XmlReader::new(Cursor::new(xml)).collect();
-        let err = events.expect_err("CDATA should be rejected");
+        ));
+    }
 
-        assert!(
-            matches!(err.kind(), ErrorKind::UnexpectedXmlCData),
-            "{element}: {err:?}"
+    #[test]
+    fn cdata_before_plist_rejected() {
+        assert_cdata_rejected(
+            r#"
+            <?xml version="1.0" encoding="UTF-8"?>
+            <![CDATA[x]]>
+            <plist version="1.0">
+            <string>a</string>
+            </plist>
+            "#,
         );
+    }
+
+    #[test]
+    fn cdata_in_plist_rejected() {
+        assert_cdata_in_plist_rejected("<![CDATA[x]]><string>a</string>");
+        assert_cdata_in_plist_rejected("<![CDATA[]]><string>a</string>");
+        assert_cdata_in_plist_rejected("<string>a</string><![CDATA[x]]>");
+    }
+
+    #[test]
+    fn cdata_in_array_rejected() {
+        assert_cdata_in_plist_rejected("<array><![CDATA[x]]><string>a</string></array>");
+        assert_cdata_in_plist_rejected("<array><string>a</string><![CDATA[x]]></array>");
+        assert_cdata_in_plist_rejected("<array><![CDATA[x]]></array>");
+        assert_cdata_in_plist_rejected("<array><![CDATA[ ]]></array>");
+        assert_cdata_in_plist_rejected("<array><array><![CDATA[x]]></array></array>");
+    }
+
+    #[test]
+    fn cdata_in_dict_rejected() {
+        assert_cdata_in_plist_rejected("<dict><![CDATA[x]]><key>k</key><string>v</string></dict>");
+        assert_cdata_in_plist_rejected("<dict><key>k</key><![CDATA[x]]><string>v</string></dict>");
+        assert_cdata_in_plist_rejected("<dict><key>k</key><string>v</string><![CDATA[x]]></dict>");
+        assert_cdata_in_plist_rejected("<dict><![CDATA[]]></dict>");
+    }
+
+    #[test]
+    fn cdata_in_true_and_false_rejected() {
+        assert_cdata_in_plist_rejected("<true><![CDATA[x]]></true>");
+        assert_cdata_in_plist_rejected("<true><![CDATA[]]></true>");
+        assert_cdata_in_plist_rejected("<false><![CDATA[x]]></false>");
+        assert_cdata_in_plist_rejected("<false><![CDATA[]]></false>");
     }
 
     #[test]
     fn cdata_in_data_rejected() {
-        assert_cdata_rejected("<data><![CDATA[AAEC]]></data>");
-        assert_cdata_rejected("<data>AAEC<![CDATA[AwQF]]></data>");
-        assert_cdata_rejected("<data>AAEC<![CDATA[]]></data>");
+        assert_cdata_in_plist_rejected("<data><![CDATA[AAEC]]></data>");
+        assert_cdata_in_plist_rejected("<data>AAEC<![CDATA[AwQF]]></data>");
+        assert_cdata_in_plist_rejected("<data>AAEC<![CDATA[]]></data>");
     }
 
     #[test]
     fn cdata_in_date_rejected() {
-        assert_cdata_rejected("<date><![CDATA[2020-01-01T00:00:00Z]]></date>");
-        assert_cdata_rejected("<date>2020-01-01<![CDATA[T00:00:00Z]]></date>");
-        assert_cdata_rejected("<date>2020-01-01T00:00:00Z<![CDATA[]]></date>");
+        assert_cdata_in_plist_rejected("<date><![CDATA[2020-01-01T00:00:00Z]]></date>");
+        assert_cdata_in_plist_rejected("<date>2020-01-01<![CDATA[T00:00:00Z]]></date>");
+        assert_cdata_in_plist_rejected("<date>2020-01-01T00:00:00Z<![CDATA[]]></date>");
     }
 
     #[test]
     fn cdata_in_integer_rejected() {
-        assert_cdata_rejected("<integer><![CDATA[42]]></integer>");
-        assert_cdata_rejected("<integer>4<![CDATA[2]]></integer>");
-        assert_cdata_rejected("<integer>42<![CDATA[]]></integer>");
+        assert_cdata_in_plist_rejected("<integer><![CDATA[42]]></integer>");
+        assert_cdata_in_plist_rejected("<integer>4<![CDATA[2]]></integer>");
+        assert_cdata_in_plist_rejected("<integer>42<![CDATA[]]></integer>");
     }
 
     #[test]
     fn cdata_in_real_rejected() {
-        assert_cdata_rejected("<real><![CDATA[1.5]]></real>");
-        assert_cdata_rejected("<real>1<![CDATA[.5]]></real>");
-        assert_cdata_rejected("<real>1.5<![CDATA[]]></real>");
+        assert_cdata_in_plist_rejected("<real><![CDATA[1.5]]></real>");
+        assert_cdata_in_plist_rejected("<real>1<![CDATA[.5]]></real>");
+        assert_cdata_in_plist_rejected("<real>1.5<![CDATA[]]></real>");
     }
 
     #[test]
