@@ -11,23 +11,14 @@
 //! plist = "1"
 //! ```
 //!
-//! And put this in your crate root:
-//!
-//! ```rust
-//! extern crate plist;
-//! ```
-//!
 //! ## Examples
 //!
 //! ### Using `serde`
 //!
 //! ```rust
-//! extern crate plist;
-//! # #[cfg(feature = "serde")]
+//! # #[cfg(feature = "serde")] {
 //! use serde::Deserialize;
 //!
-//! # #[cfg(feature = "serde")]
-//! # fn main() {
 //! #[derive(Deserialize)]
 //! #[serde(rename_all = "PascalCase")]
 //! struct Book {
@@ -42,9 +33,6 @@
 //!
 //! assert_eq!(book.title, "Great Expectations");
 //! # }
-//! #
-//! # #[cfg(not(feature = "serde"))]
-//! # fn main() {}
 //! ```
 //!
 //! ### Using `Value`
