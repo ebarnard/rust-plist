@@ -598,7 +598,7 @@ fn as_chunks_exact<const N: usize>(buf: &[u8]) -> impl Iterator<Item = [u8; N]> 
 mod tests {
     use std::{
         fs::File,
-        io::{self, Cursor, Read, Seek, SeekFrom},
+        io::{self, Cursor},
     };
 
     use super::*;

@@ -83,11 +83,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Run clippy
-        run: cargo clippy --all-targets --all-features
+      - name: Run clippy (No Default Features)
+        run: cargo clippy --locked --all-targets --no-default-features -- -D warnings
 
-      - name: Check for broken intra-doc links
-        run: cargo doc --all-features --document-private-items --no-deps
+      - name: Run clippy (enable_unstable_features_that_may_break_with_minor_version_bumps)
+        run: cargo clippy --locked --all-targets --no-default-features --features enable_unstable_features_that_may_break_with_minor_version_bumps -- -D warnings
+
+      - name: Run clippy (serde)
+        run: cargo clippy --locked --all-targets --no-default-features --features serde -- -D warnings
+
+      - name: Run clippy (All Features)
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+
+      - name: Check documentation
+        run: cargo doc --locked --all-features --document-private-items --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
 
   ci_succeeded:
     name: Build and Test Succeeded

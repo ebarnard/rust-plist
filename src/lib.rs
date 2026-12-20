@@ -59,9 +59,7 @@
 //! specify a tilde requirement e.g. `plist = "~1.0.3"` in your `Cargo.toml` so that the plist
 //! crate is not automatically updated to version 1.1.
 
-#![deny(warnings)] // Treat all warnings as errors
-#![deny(rustdoc::broken_intra_doc_links)]
-#![warn(rust_2018_idioms)]
+#![warn(redundant_imports, rust_2018_idioms, unused_qualifications)]
 
 pub mod dictionary;
 

@@ -489,7 +489,6 @@ mod tests {
 #[cfg(test)]
 mod depth_limit_tests {
     use super::*;
-    use crate::error::ErrorKind;
 
     fn starts(count: u32) -> impl Iterator<Item = Result<Event<'static>, Error>> {
         (0..count).map(|_| Ok(Event::StartArray(None)))
