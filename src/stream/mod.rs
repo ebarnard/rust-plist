@@ -359,11 +359,11 @@ impl<R: Read + Seek> Iterator for Reader<R> {
     type Item = Result<OwnedEvent, Error>;
 
     fn next(&mut self) -> Option<Result<OwnedEvent, Error>> {
-        match self.0 {
-            ReaderInner::Xml(ref mut parser) => parser.next(),
-            ReaderInner::Binary(ref mut parser) => parser.next(),
-            ReaderInner::Ascii(ref mut parser) => parser.next(),
-            ReaderInner::Uninitialized(ref mut reader) => {
+        match &mut self.0 {
+            ReaderInner::Xml(parser) => parser.next(),
+            ReaderInner::Binary(parser) => parser.next(),
+            ReaderInner::Ascii(parser) => parser.next(),
+            ReaderInner::Uninitialized(reader) => {
                 let reader = reader.take().unwrap();
                 self.init(reader).transpose()
             }
@@ -377,7 +377,7 @@ fn from_io_offset_0(err: io::Error) -> Error {
 
 /// Supports writing event streams in different plist encodings.
 pub trait Writer: private::Sealed {
-    fn write(&mut self, event: Event) -> Result<(), Error> {
+    fn write(&mut self, event: Event<'_>) -> Result<(), Error> {
         match event {
             Event::StartArray(len) => self.write_start_array(len),
             Event::StartDictionary(len) => self.write_start_dictionary(len),
@@ -397,11 +397,11 @@ pub trait Writer: private::Sealed {
     fn write_end_collection(&mut self) -> Result<(), Error>;
 
     fn write_boolean(&mut self, value: bool) -> Result<(), Error>;
-    fn write_data(&mut self, value: Cow<[u8]>) -> Result<(), Error>;
+    fn write_data(&mut self, value: Cow<'_, [u8]>) -> Result<(), Error>;
     fn write_date(&mut self, value: Date) -> Result<(), Error>;
     fn write_integer(&mut self, value: Integer) -> Result<(), Error>;
     fn write_real(&mut self, value: f64) -> Result<(), Error>;
-    fn write_string(&mut self, value: Cow<str>) -> Result<(), Error>;
+    fn write_string(&mut self, value: Cow<'_, str>) -> Result<(), Error>;
     fn write_uid(&mut self, value: Uid) -> Result<(), Error>;
 }
 
@@ -420,7 +420,7 @@ mod tests {
 
     use super::{Event::*, *};
 
-    const ANIMALS_PLIST_EVENTS: &[Event] = &[
+    const ANIMALS_PLIST_EVENTS: &[OwnedEvent] = &[
         StartDictionary(None),
         String(Cow::Borrowed("AnimalColors")),
         StartDictionary(None),

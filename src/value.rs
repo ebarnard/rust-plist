@@ -126,7 +126,10 @@ impl Value {
     where
         T: IntoIterator<Item = Result<Event<'event>, Error>>,
     {
-        Builder::build(DepthLimited::new(events.into_iter(), crate::stream::MAX_DEPTH))
+        Builder::build(DepthLimited::new(
+            events.into_iter(),
+            crate::stream::MAX_DEPTH,
+        ))
     }
 
     /// Builds a single `Value` from an `Event` iterator.
@@ -136,7 +139,10 @@ impl Value {
     where
         T: IntoIterator<Item = Result<Event<'event>, Error>>,
     {
-        Builder::build(DepthLimited::new(events.into_iter(), crate::stream::MAX_DEPTH))
+        Builder::build(DepthLimited::new(
+            events.into_iter(),
+            crate::stream::MAX_DEPTH,
+        ))
     }
 
     /// Converts a `Value` into an `Event` iterator.
@@ -176,8 +182,8 @@ impl Value {
     ///
     /// Returns `None` otherwise.
     pub fn as_array(&self) -> Option<&Vec<Value>> {
-        match *self {
-            Value::Array(ref array) => Some(array),
+        match self {
+            Value::Array(array) => Some(array),
             _ => None,
         }
     }
@@ -186,8 +192,8 @@ impl Value {
     ///
     /// Returns `None` otherwise.
     pub fn as_array_mut(&mut self) -> Option<&mut Vec<Value>> {
-        match *self {
-            Value::Array(ref mut array) => Some(array),
+        match self {
+            Value::Array(array) => Some(array),
             _ => None,
         }
     }
@@ -209,8 +215,8 @@ impl Value {
     ///
     /// Returns `None` otherwise.
     pub fn as_dictionary(&self) -> Option<&Dictionary> {
-        match *self {
-            Value::Dictionary(ref dict) => Some(dict),
+        match self {
+            Value::Dictionary(dict) => Some(dict),
             _ => None,
         }
     }
@@ -219,8 +225,8 @@ impl Value {
     ///
     /// Returns `None` otherwise.
     pub fn as_dictionary_mut(&mut self) -> Option<&mut Dictionary> {
-        match *self {
-            Value::Dictionary(ref mut dict) => Some(dict),
+        match self {
+            Value::Dictionary(dict) => Some(dict),
             _ => None,
         }
     }
@@ -252,8 +258,8 @@ impl Value {
     ///
     /// Returns `None` otherwise.
     pub fn as_data(&self) -> Option<&[u8]> {
-        match *self {
-            Value::Data(ref data) => Some(data),
+        match self {
+            Value::Data(data) => Some(data),
             _ => None,
         }
     }
@@ -315,8 +321,8 @@ impl Value {
     ///
     /// Returns `None` otherwise.
     pub fn as_string(&self) -> Option<&str> {
-        match *self {
-            Value::String(ref v) => Some(v),
+        match self {
+            Value::String(v) => Some(v),
             _ => None,
         }
     }
@@ -338,8 +344,8 @@ impl Value {
     ///
     /// Returns `None` otherwise.
     pub fn as_uid(&self) -> Option<&Uid> {
-        match *self {
-            Value::Uid(ref u) => Some(u),
+        match self {
+            Value::Uid(u) => Some(u),
             _ => None,
         }
     }
@@ -365,16 +371,16 @@ pub mod serde_impls {
         where
             S: serde::Serializer,
         {
-            match *self {
-                Value::Array(ref v) => v.serialize(serializer),
-                Value::Dictionary(ref m) => m.serialize(serializer),
-                Value::Boolean(b) => serializer.serialize_bool(b),
-                Value::Data(ref v) => serializer.serialize_bytes(v),
+            match self {
+                Value::Array(v) => v.serialize(serializer),
+                Value::Dictionary(m) => m.serialize(serializer),
+                Value::Boolean(b) => serializer.serialize_bool(*b),
+                Value::Data(v) => serializer.serialize_bytes(v),
                 Value::Date(d) => d.serialize(serializer),
-                Value::Real(n) => serializer.serialize_f64(n),
+                Value::Real(n) => serializer.serialize_f64(*n),
                 Value::Integer(n) => n.serialize(serializer),
-                Value::String(ref s) => serializer.serialize_str(s),
-                Value::Uid(ref u) => u.serialize(serializer),
+                Value::String(s) => serializer.serialize_str(s),
+                Value::Uid(u) => u.serialize(serializer),
             }
         }
     }
@@ -389,7 +395,7 @@ pub mod serde_impls {
             impl<'de> Visitor<'de> for ValueVisitor {
                 type Value = Value;
 
-                fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                     formatter.write_str("any supported plist value")
                 }
 
@@ -747,7 +753,7 @@ impl Writer for Builder {
         self.write_value(Value::Boolean(value))
     }
 
-    fn write_data(&mut self, value: Cow<[u8]>) -> Result<(), Error> {
+    fn write_data(&mut self, value: Cow<'_, [u8]>) -> Result<(), Error> {
         self.write_value(Value::Data(value.into_owned()))
     }
 
@@ -763,7 +769,7 @@ impl Writer for Builder {
         self.write_value(Value::Real(value))
     }
 
-    fn write_string(&mut self, value: Cow<str>) -> Result<(), Error> {
+    fn write_string(&mut self, value: Cow<'_, str>) -> Result<(), Error> {
         self.write_value(Value::String(value.into_owned()))
     }
 

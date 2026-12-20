@@ -22,20 +22,20 @@ pub(crate) enum ErrorKind {
     UnexpectedEof,
     UnexpectedEndOfEventStream,
     DepthLimit {
-        // Used by the `Debug` implementation.
-        #[allow(dead_code)]
+        // Used by the `Debug` implementation, and read by tests.
+        #[cfg_attr(not(test), expect(dead_code))]
         max: u32,
     },
     UnexpectedEventType {
         // Used by the `Debug` implementation.
-        #[allow(dead_code)]
+        #[expect(dead_code)]
         expected: EventKind,
-        #[allow(dead_code)]
+        #[expect(dead_code)]
         found: EventKind,
     },
     ExpectedEndOfEventStream {
         // Used by the `Debug` implementation.
-        #[allow(dead_code)]
+        #[expect(dead_code)]
         found: EventKind,
     },
 
@@ -76,14 +76,14 @@ pub(crate) enum ErrorKind {
     InvalidUtf16String,
     UnknownObjectType(
         // Used by the `Debug` implementation.
-        #[allow(dead_code)] u8,
+        #[expect(dead_code)] u8,
     ),
 
     Io(io::Error),
     #[cfg(feature = "serde")]
     Serde(
         // Used by the `Debug` implementation.
-        #[allow(dead_code)] String,
+        #[expect(dead_code)] String,
     ),
 }
 
@@ -145,7 +145,7 @@ impl Error {
 }
 
 impl error::Error for Error {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match &self.inner.kind {
             ErrorKind::Io(err) => Some(err),
             _ => None,
@@ -154,7 +154,7 @@ impl error::Error for Error {
 }
 
 impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(position) = &self.inner.file_position {
             write!(f, "{:?} ({})", self.inner.kind, position)
         } else {
@@ -164,7 +164,7 @@ impl fmt::Display for Error {
 }
 
 impl fmt::Display for FilePosition {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "offset {}", self.0)
     }
 }
@@ -219,7 +219,7 @@ impl From<EncodingError> for ErrorKind {
 
 impl EventKind {
     #[cfg(feature = "serde")]
-    pub fn of_event(event: &Event) -> EventKind {
+    pub fn of_event(event: &Event<'_>) -> EventKind {
         match event {
             Event::StartArray(_) => EventKind::StartArray,
             Event::StartDictionary(_) => EventKind::StartDictionary,
@@ -250,7 +250,7 @@ impl EventKind {
 }
 
 impl fmt::Display for EventKind {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             EventKind::StartArray => "StartArray",
             EventKind::StartDictionary => "StartDictionary",
@@ -274,7 +274,7 @@ pub(crate) fn from_io_without_position(err: io::Error) -> Error {
 }
 
 #[cfg(feature = "serde")]
-pub(crate) fn unexpected_event_type(expected: EventKind, found: &Event) -> Error {
+pub(crate) fn unexpected_event_type(expected: EventKind, found: &Event<'_>) -> Error {
     let found = EventKind::of_event(found);
     ErrorKind::UnexpectedEventType { expected, found }.without_position()
 }

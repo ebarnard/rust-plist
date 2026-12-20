@@ -1,6 +1,9 @@
-use serde::de::{
-    self, IntoDeserializer,
-    value::{MapAccessDeserializer, MapDeserializer},
+use serde::{
+    de::{
+        self, IntoDeserializer,
+        value::{MapAccessDeserializer, MapDeserializer},
+    },
+    forward_to_deserialize_any,
 };
 use std::{
     borrow::Cow,
@@ -191,11 +194,11 @@ where
                 expect!(self.events.next(), EventKind::StartDictionary);
 
                 let ret = match try_next!(self.events.next()) {
-                    Event::String(ref s) if &s[..] == "None" => {
+                    Event::String(s) if s == "None" => {
                         expect!(self.events.next(), EventKind::String);
                         visitor.visit_none::<Error>()?
                     }
-                    Event::String(ref s) if &s[..] == "Some" => visitor.visit_some(&mut *self)?,
+                    Event::String(s) if s == "Some" => visitor.visit_some(&mut *self)?,
                     event => return Err(error::unexpected_event_type(EventKind::String, &event))?,
                 };
 
@@ -320,7 +323,7 @@ where
 
 struct MapAndSeqAccess<'a, 'event, I>
 where
-    I: 'a + IntoIterator<Item = Result<Event<'event>, Error>>,
+    I: IntoIterator<Item = Result<Event<'event>, Error>>,
 {
     de: &'a mut Deserializer<'event, I>,
     is_struct: bool,
@@ -329,7 +332,7 @@ where
 
 impl<'a, 'event, I> MapAndSeqAccess<'a, 'event, I>
 where
-    I: 'a + IntoIterator<Item = Result<Event<'event>, Error>>,
+    I: IntoIterator<Item = Result<Event<'event>, Error>>,
 {
     fn new(
         de: &'a mut Deserializer<'event, I>,
@@ -346,7 +349,7 @@ where
 
 impl<'de, 'a, 'event, I> de::SeqAccess<'de> for MapAndSeqAccess<'a, 'event, I>
 where
-    I: 'a + IntoIterator<Item = Result<Event<'event>, Error>>,
+    I: IntoIterator<Item = Result<Event<'event>, Error>>,
 {
     type Error = Error;
 
@@ -371,7 +374,7 @@ where
 
 impl<'de, 'a, 'event, I> de::MapAccess<'de> for MapAndSeqAccess<'a, 'event, I>
 where
-    I: 'a + IntoIterator<Item = Result<Event<'event>, Error>>,
+    I: IntoIterator<Item = Result<Event<'event>, Error>>,
 {
     type Error = Error;
 

@@ -87,7 +87,7 @@ impl<W: Writer> Serializer<W> {
         self.writer.write_boolean(value)
     }
 
-    fn write_data(&mut self, value: Cow<[u8]>) -> Result<(), Error> {
+    fn write_data(&mut self, value: Cow<'_, [u8]>) -> Result<(), Error> {
         self.maybe_write_pending_struct_field_name()?;
         self.writer.write_data(value)
     }
@@ -322,7 +322,7 @@ impl<'a, W: Writer> ser::Serializer for &'a mut Serializer<W> {
     }
 }
 
-struct DateSerializer<'a, W: 'a + Writer> {
+struct DateSerializer<'a, W: Writer> {
     ser: &'a mut Serializer<W>,
 }
 
@@ -484,7 +484,7 @@ impl<W: Writer> ser::Serializer for DateSerializer<'_, W> {
     }
 }
 
-struct UidSerializer<'a, W: 'a + Writer> {
+struct UidSerializer<'a, W: Writer> {
     ser: &'a mut Serializer<W>,
 }
 
@@ -646,7 +646,7 @@ impl<W: Writer> ser::Serializer for UidSerializer<'_, W> {
 }
 
 #[doc(hidden)]
-pub struct Compound<'a, W: 'a + Writer> {
+pub struct Compound<'a, W: Writer> {
     ser: &'a mut Serializer<W>,
 }
 

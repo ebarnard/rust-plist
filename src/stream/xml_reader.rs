@@ -59,7 +59,7 @@ impl From<XmlReaderError> for ErrorKind {
             }
             XmlReaderError::Io(err) => match std::sync::Arc::try_unwrap(err) {
                 Ok(err) => ErrorKind::Io(err),
-                Err(err) => ErrorKind::Io(std::io::Error::from(err.kind())),
+                Err(err) => ErrorKind::Io(io::Error::from(err.kind())),
             },
             XmlReaderError::Syntax(_) => ErrorKind::UnexpectedEof,
             XmlReaderError::IllFormed(_)

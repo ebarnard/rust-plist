@@ -116,7 +116,7 @@ pub mod serde_impls {
     impl de::Visitor<'_> for DataVisitor {
         type Value = Data;
 
-        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             formatter.write_str("a byte array")
         }
 

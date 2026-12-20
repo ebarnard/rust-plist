@@ -384,7 +384,7 @@ mod tests {
     fn empty_test() {
         let plist = "";
         let streaming_parser = AsciiReader::new(plist.as_bytes());
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
         assert_eq!(events, &[]);
     }
 
@@ -392,7 +392,7 @@ mod tests {
     fn streaming_sample() {
         let reader = File::open("./tests/data/ascii-sample.plist").unwrap();
         let streaming_parser = AsciiReader::new(reader);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(None),
@@ -425,7 +425,7 @@ mod tests {
     fn utf8_strings() {
         let plist = "{ names = (Léa, François, Żaklina, 王芳); }";
         let streaming_parser = AsciiReader::new(plist.as_bytes());
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(None),
@@ -446,7 +446,7 @@ mod tests {
     fn utf8_quoted_strings() {
         let plist = r#"{ "名前" = ("Léa", 'François', "Żaklina 王芳", "a\U00e9b\012ü💩"); }"#;
         let streaming_parser = AsciiReader::new(plist.as_bytes());
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(None),
@@ -467,7 +467,7 @@ mod tests {
     fn invalid_utf8_in_quoted_string() {
         let plist = b"{ key1 = \"a\xffb\"; }";
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Result<Event, Error>> = streaming_parser.collect();
+        let events: Vec<Result<OwnedEvent, Error>> = streaming_parser.collect();
 
         // key1's value
         assert!(events[2].is_err());
@@ -481,7 +481,7 @@ mod tests {
             key3 = "\u0080";
         }"#;
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Result<Event, Error>> = streaming_parser.collect();
+        let events: Vec<Result<OwnedEvent, Error>> = streaming_parser.collect();
 
         // key1's value
         assert!(events[2].is_err());
@@ -498,7 +498,7 @@ mod tests {
             key2 = "\12";
         }"#;
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Result<Event, Error>> = streaming_parser.collect();
+        let events: Vec<Result<OwnedEvent, Error>> = streaming_parser.collect();
 
         // key1's value
         assert!(events[2].is_err());
@@ -521,7 +521,7 @@ mod tests {
             key10 = 'it\'s';
         }"#;
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(None),
@@ -555,7 +555,7 @@ mod tests {
     fn integers_and_strings() {
         let plist = b"{ name = James, age = 42 }";
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(None),
@@ -582,7 +582,7 @@ mod tests {
             );
         }"#;
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(None),
@@ -608,7 +608,7 @@ mod tests {
         let streaming_parser = AsciiReader::new(reader);
 
         // Ensure that we don't fail when reading the file
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         assert!(!events.is_empty());
     }
@@ -618,7 +618,7 @@ mod tests {
     fn multiple_unquoted_strings() {
         let plist = b"not a plist";
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             String("not".into()),
@@ -633,7 +633,7 @@ mod tests {
     fn unquoted_strings_starting_with_slash() {
         let plist = b"{ shellPath = /bin/sh; root = /; }";
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(None),
@@ -651,7 +651,7 @@ mod tests {
     fn unquoted_strings_end_at_structural_characters() {
         let plist = b"{a=b;c=1;d=(e);f={g=h}}";
         let streaming_parser = AsciiReader::new(&plist[..]);
-        let events: Vec<Event> = streaming_parser.map(|e| e.unwrap()).collect();
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
 
         let comparison = &[
             StartDictionary(None),

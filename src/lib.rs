@@ -61,6 +61,7 @@
 
 #![deny(warnings)] // Treat all warnings as errors
 #![deny(rustdoc::broken_intra_doc_links)]
+#![warn(rust_2018_idioms)]
 
 pub mod dictionary;
 
@@ -89,9 +90,6 @@ pub use uid::Uid;
 pub use value::Value;
 
 // Optional serde module
-#[cfg(feature = "serde")]
-#[macro_use]
-extern crate serde;
 #[cfg(feature = "serde")]
 mod de;
 #[cfg(feature = "serde")]

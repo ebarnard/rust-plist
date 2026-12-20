@@ -10,7 +10,7 @@ use std::{
 
 use crate::{
     Date, Integer, Uid,
-    error::{self, Error, ErrorKind, EventKind, from_io_without_position},
+    error::{Error, ErrorKind, EventKind, from_io_without_position},
     stream::{Writer, XmlWriteOptions},
 };
 
@@ -106,7 +106,7 @@ impl<W: Write> XmlWriter<W> {
                 self.xml_writer
                     .get_mut()
                     .write_all(XML_PROLOGUE)
-                    .map_err(error::from_io_without_position)?;
+                    .map_err(from_io_without_position)?;
             }
 
             self.started_plist = true;
@@ -122,13 +122,13 @@ impl<W: Write> XmlWriter<W> {
                 self.xml_writer
                     .get_mut()
                     .write_all(b"\n</plist>")
-                    .map_err(error::from_io_without_position)?;
+                    .map_err(from_io_without_position)?;
             }
 
             self.xml_writer
                 .get_mut()
                 .flush()
-                .map_err(error::from_io_without_position)?;
+                .map_err(from_io_without_position)?;
         }
 
         Ok(())
@@ -240,7 +240,7 @@ impl<W: Write> Writer for XmlWriter<W> {
         })
     }
 
-    fn write_data(&mut self, value: Cow<[u8]>) -> Result<(), Error> {
+    fn write_data(&mut self, value: Cow<'_, [u8]>) -> Result<(), Error> {
         self.write_value_event(EventKind::Data, |this| {
             this.xml_writer
                 .create_element("data")
@@ -276,7 +276,7 @@ impl<W: Write> Writer for XmlWriter<W> {
         })
     }
 
-    fn write_string(&mut self, value: Cow<str>) -> Result<(), Error> {
+    fn write_string(&mut self, value: Cow<'_, str>) -> Result<(), Error> {
         self.handle_pending_collection()?;
         self.write_event(|this| {
             if this.expecting_key {
@@ -300,7 +300,7 @@ impl From<XmlWriterError> for Error {
         match err {
             XmlWriterError::Io(err) => match std::sync::Arc::try_unwrap(err) {
                 Ok(err) => ErrorKind::Io(err),
-                Err(err) => ErrorKind::Io(std::io::Error::from(err.kind())),
+                Err(err) => ErrorKind::Io(io::Error::from(err.kind())),
             }
             .without_position(),
             _ => unreachable!(),
@@ -377,7 +377,7 @@ mod tests {
             Event::String("Data".into()),
             Event::Data(vec![0, 0, 0, 190, 0, 0, 0, 3, 0, 0, 0, 30, 0, 0, 0].into()),
             Event::String("Birthdate".into()),
-            Event::Date(super::Date::from_xml_format("1981-05-16T11:32:06Z").unwrap()),
+            Event::Date(Date::from_xml_format("1981-05-16T11:32:06Z").unwrap()),
             Event::String("Comment".into()),
             Event::String("2 < 3".into()), // make sure characters are escaped
             Event::String("BiggestNumber".into()),
