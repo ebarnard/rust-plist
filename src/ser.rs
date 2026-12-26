@@ -191,7 +191,12 @@ impl<'a, W: Writer> ser::Serializer for &'a mut Serializer<W> {
     fn serialize_none(self) -> Result<(), Error> {
         match self.option_mode {
             OptionMode::Root | OptionMode::StructField(_) => (),
-            OptionMode::StructFieldNameWritten => unreachable!(),
+            // The option is inside an enum variant, so the field can't be left out.
+            OptionMode::StructFieldNameWritten => {
+                return Err(ser::Error::custom(
+                    "`None` in an enum variant is not supported in a struct field",
+                ));
+            }
             OptionMode::Explicit => {
                 self.write_start_dictionary(Some(1))?;
                 self.write_string("None")?;
@@ -204,13 +209,14 @@ impl<'a, W: Writer> ser::Serializer for &'a mut Serializer<W> {
 
     fn serialize_some<T: ?Sized + ser::Serialize>(self, value: &T) -> Result<(), Error> {
         match self.option_mode {
-            OptionMode::Root => self.serialize_with_option_mode(OptionMode::Explicit, value)?,
+            OptionMode::Root | OptionMode::StructFieldNameWritten => {
+                self.serialize_with_option_mode(OptionMode::Explicit, value)?
+            }
             OptionMode::StructField(field_name) => {
                 self.option_mode = OptionMode::StructFieldNameWritten;
                 self.write_string(field_name)?;
                 self.serialize_with_option_mode(OptionMode::Explicit, value)?;
             }
-            OptionMode::StructFieldNameWritten => unreachable!(),
             OptionMode::Explicit => {
                 self.write_start_dictionary(Some(1))?;
                 self.write_string("Some")?;

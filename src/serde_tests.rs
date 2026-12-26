@@ -528,6 +528,38 @@ fn option_array() {
 }
 
 #[test]
+fn option_in_enum_variant_in_struct_field() {
+    #[derive(Serialize, Deserialize, Debug, PartialEq)]
+    enum Limit {
+        Bytes(Option<u32>),
+    }
+
+    #[derive(Serialize, Deserialize, Debug, PartialEq)]
+    struct Limits {
+        a: Limit,
+    }
+
+    let events = &[
+        Event::StartDictionary(None),
+        Event::String("a".into()),
+        Event::StartDictionary(Some(1)),
+        Event::String("Bytes".into()),
+        Event::Integer(1.into()),
+        Event::EndCollection,
+        Event::EndCollection,
+    ];
+    let obj = Limits {
+        a: Limit::Bytes(Some(1)),
+    };
+    assert_roundtrip(obj, events, true);
+
+    let obj = Limits {
+        a: Limit::Bytes(None),
+    };
+    assert!(to_value(&obj).is_err());
+}
+
+#[test]
 fn enum_variant_types() {
     #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
     enum Foo {
