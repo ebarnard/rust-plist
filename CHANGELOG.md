@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- Reject unknown entities in XML plist elements instead of dropping them, so `<string>a&foo;b</string>` is an error rather than `ab`.
+- Reject unknown entities in XML plist elements instead of dropping them, so `<string>a&foo;b</string>` is an error rather than `ab` (#235).
 
 ## [1.11.0] - 2026-12-20
 
