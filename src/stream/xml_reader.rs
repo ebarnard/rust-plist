@@ -136,10 +136,10 @@ impl<R: BufRead> ReaderState<R> {
                         .map_err(|err| self.with_pos(ErrorKind::from(err)))?
                     {
                         content.push(ch);
+                    } else if let Some(entity) = resolve_xml_entity(bytes.as_ref()) {
+                        content.push_str(entity);
                     } else {
-                        if let Some(entity) = resolve_xml_entity(bytes.as_ref()) {
-                            content.push_str(entity);
-                        }
+                        return Err(self.with_pos(ErrorKind::InvalidXmlSyntax));
                     }
                 }
                 XmlEvent::End(_) => {
@@ -424,6 +424,59 @@ mod tests {
         assert_cdata_in_plist_rejected("<real><![CDATA[1.5]]></real>");
         assert_cdata_in_plist_rejected("<real>1<![CDATA[.5]]></real>");
         assert_cdata_in_plist_rejected("<real>1.5<![CDATA[]]></real>");
+    }
+
+    #[test]
+    fn predefined_and_numeric_entities_accepted() {
+        let xml = r#"
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0">
+            <string>&amp;&lt;&gt;&quot;&apos;&#65;&#x41;</string>
+            </plist>
+        "#;
+        let events: Result<Vec<_>, _> = XmlReader::new(Cursor::new(xml)).collect();
+
+        assert_eq!(events.unwrap(), vec![String("&<>\"'AA".into())]);
+    }
+
+    /// Asserts that a plist whose root element is `element` fails to parse because of invalid XML
+    /// syntax.
+    fn assert_invalid_xml_syntax(element: &str) {
+        let xml = format!(
+            r#"
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0">
+            {element}
+            </plist>
+            "#
+        );
+        let events: Result<Vec<_>, _> = XmlReader::new(Cursor::new(xml)).collect();
+        let err = events.expect_err("invalid entity should be rejected");
+
+        assert!(
+            matches!(err.kind(), ErrorKind::InvalidXmlSyntax),
+            "{element}: {err:?}"
+        );
+    }
+
+    #[test]
+    fn unknown_entity_rejected() {
+        assert_invalid_xml_syntax("<string>a&foo;b</string>");
+        assert_invalid_xml_syntax("<string>a&nbsp;b</string>");
+        assert_invalid_xml_syntax("<string>a&AMP;b</string>");
+        assert_invalid_xml_syntax("<string>a&;b</string>");
+        assert_invalid_xml_syntax("<dict><key>a&foo;b</key><string>v</string></dict>");
+        assert_invalid_xml_syntax("<data>AA&foo;EC</data>");
+        assert_invalid_xml_syntax("<date>2020-01-01&foo;T00:00:00Z</date>");
+        assert_invalid_xml_syntax("<integer>4&foo;2</integer>");
+        assert_invalid_xml_syntax("<real>1&foo;.5</real>");
+    }
+
+    #[test]
+    fn invalid_numeric_entity_rejected() {
+        assert_invalid_xml_syntax("<string>a&#xZZ;b</string>");
+        assert_invalid_xml_syntax("<string>a&#xD800;b</string>");
+        assert_invalid_xml_syntax("<string>a&#x110000;b</string>");
     }
 
     #[test]
