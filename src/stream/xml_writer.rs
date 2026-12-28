@@ -55,7 +55,7 @@ impl<W: Write> XmlWriter<W> {
         let xml_writer = if opts.indent_count == 0 {
             EventWriter::new(writer)
         } else {
-            EventWriter::new_with_indent(writer, opts.indent_char, opts.indent_count)
+            EventWriter::new_with_indent(writer, char::from(opts.indent_char), opts.indent_count)
         };
 
         XmlWriter {
