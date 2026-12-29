@@ -1,6 +1,6 @@
 [package]
 name = "plist"
-version = "1.11.0"
+version = "1.11.1"
 authors = ["Ed Barnard <me@eab.ie>"]
 description = "A rusty plist parser. Supports Serde serialization."
 license = "MIT"
