@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Truncate fractional seconds when writing `<date>` elements in XML plists so Apple's parsers accept the output.
 
+## [1.11.1] - 2026-12-29
+
+### Changed
+- Update `quick-xml` to v0.43.0 (#237).
+
+### Fixed
+- End ASCII plist block comments at the first `*/`, including `/**/` and comments that end in an even number of `*` (#233).
+- Serialize an `Option` in a newtype enum variant in a struct field or at the top level, instead of panicking or returning an error. The variant's value is now always written as `{Some: value}` or `{None: ""}`, so a top-level `Some` written as the plain value by earlier versions no longer deserializes (#240).
+
 ## [1.11.0] - 2026-12-20
 
 ### Changed
@@ -107,6 +116,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update `quick-xml` to v0.37.
 
+[1.11.1]: https://github.com/ebarnard/rust-plist/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/ebarnard/rust-plist/compare/v1.10.5...v1.11.0
 [1.10.5]: https://github.com/ebarnard/rust-plist/compare/v1.10.4...v1.10.5
 [1.10.4]: https://github.com/ebarnard/rust-plist/compare/v1.10.3...v1.10.4

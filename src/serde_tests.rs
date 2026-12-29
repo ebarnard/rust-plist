@@ -306,6 +306,43 @@ fn newtype_struct() {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+struct UnitStruct;
+
+#[test]
+fn unit_struct() {
+    let comparison = &[Event::String("".into())];
+
+    assert_roundtrip(UnitStruct, comparison, true);
+}
+
+#[test]
+fn unit_struct_in_struct_field() {
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct TypeWithUnitStruct {
+        a: UnitStruct,
+        b: Option<UnitStruct>,
+        c: Option<UnitStruct>,
+    }
+
+    let obj = TypeWithUnitStruct {
+        a: UnitStruct,
+        b: Some(UnitStruct),
+        c: None,
+    };
+
+    let comparison = &[
+        Event::StartDictionary(None),
+        Event::String("a".into()),
+        Event::String("".into()),
+        Event::String("b".into()),
+        Event::String("".into()),
+        Event::EndCollection,
+    ];
+
+    assert_roundtrip(obj, comparison, true);
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct TypeWithOptions {
     a: Option<String>,
     b: Option<Option<u32>>,
@@ -525,6 +562,83 @@ fn option_array() {
     ];
 
     assert_roundtrip(obj, comparison, true);
+}
+
+#[test]
+fn option_in_enum_variant_in_struct_field() {
+    #[derive(Serialize, Deserialize, Debug, PartialEq)]
+    enum Limit {
+        Bytes(Option<u32>),
+    }
+
+    #[derive(Serialize, Deserialize, Debug, PartialEq)]
+    struct Limits {
+        a: Limit,
+    }
+
+    let events = &[
+        Event::StartDictionary(None),
+        Event::String("a".into()),
+        Event::StartDictionary(Some(1)),
+        Event::String("Bytes".into()),
+        Event::StartDictionary(Some(1)),
+        Event::String("Some".into()),
+        Event::Integer(1.into()),
+        Event::EndCollection,
+        Event::EndCollection,
+        Event::EndCollection,
+    ];
+    let obj = Limits {
+        a: Limit::Bytes(Some(1)),
+    };
+    assert_roundtrip(obj, events, true);
+
+    let events = &[
+        Event::StartDictionary(None),
+        Event::String("a".into()),
+        Event::StartDictionary(Some(1)),
+        Event::String("Bytes".into()),
+        Event::StartDictionary(Some(1)),
+        Event::String("None".into()),
+        Event::String("".into()),
+        Event::EndCollection,
+        Event::EndCollection,
+        Event::EndCollection,
+    ];
+    let obj = Limits {
+        a: Limit::Bytes(None),
+    };
+    assert_roundtrip(obj, events, true);
+}
+
+#[test]
+fn option_in_enum_variant_at_root() {
+    #[derive(Serialize, Deserialize, Debug, PartialEq)]
+    enum Limit {
+        Bytes(Option<u32>),
+    }
+
+    let events = &[
+        Event::StartDictionary(Some(1)),
+        Event::String("Bytes".into()),
+        Event::StartDictionary(Some(1)),
+        Event::String("Some".into()),
+        Event::Integer(1.into()),
+        Event::EndCollection,
+        Event::EndCollection,
+    ];
+    assert_roundtrip(Limit::Bytes(Some(1)), events, true);
+
+    let events = &[
+        Event::StartDictionary(Some(1)),
+        Event::String("Bytes".into()),
+        Event::StartDictionary(Some(1)),
+        Event::String("None".into()),
+        Event::String("".into()),
+        Event::EndCollection,
+        Event::EndCollection,
+    ];
+    assert_roundtrip(Limit::Bytes(None), events, true);
 }
 
 #[test]

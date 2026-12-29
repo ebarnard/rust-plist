@@ -274,20 +274,19 @@ impl<R: Read> AsciiReader<R> {
     }
 
     fn block_comment(&mut self) -> Result<(), Error> {
-        let mut latest_consume = b' ';
-        while {
-            latest_consume != b'*'
-                || match self.advance()? {
-                    Some(c) => c != b'/',
-                    None => false,
-                }
-        } {
-            latest_consume = self
-                .advance()?
-                .ok_or(self.error(ErrorKind::IncompleteComment))?;
-        }
+        // Consume the opening `*` first so that it can't also close the comment, as in `/*/`.
+        self.advance()?;
 
-        Ok(())
+        loop {
+            match self.advance()? {
+                Some(b'*') if self.peeked_char == Some(b'/') => {
+                    self.advance()?;
+                    return Ok(());
+                }
+                Some(_) => {}
+                None => return Err(self.error(ErrorKind::IncompleteComment)),
+            }
+        }
     }
 
     /// Returns:
@@ -672,5 +671,47 @@ mod tests {
         ];
 
         assert_eq!(events, comparison);
+    }
+
+    #[test]
+    fn block_comments_end_at_first_star_slash() {
+        for comment in [
+            "/**/",
+            "/***/",
+            "/****/",
+            "/** x **/",
+            "/* * / x*/",
+            "/*/ x */",
+        ] {
+            let plist = format!("{{ a = b; {comment} c = d; /* y */ e = f; }}");
+            let streaming_parser = AsciiReader::new(plist.as_bytes());
+            let events: Result<Vec<_>, _> = streaming_parser.collect();
+
+            let comparison = &[
+                StartDictionary(None),
+                String("a".into()),
+                String("b".into()),
+                String("c".into()),
+                String("d".into()),
+                String("e".into()),
+                String("f".into()),
+                EndCollection,
+            ];
+
+            assert_eq!(events.unwrap(), comparison, "{comment}");
+        }
+    }
+
+    #[test]
+    fn unclosed_block_comments_rejected() {
+        for comment in ["/*", "/*/", "/* x", "/* x *"] {
+            let mut streaming_parser = AsciiReader::new(comment.as_bytes());
+            let err = streaming_parser.next().unwrap().unwrap_err();
+
+            assert!(
+                matches!(err.kind(), ErrorKind::IncompleteComment),
+                "{comment}: {err:?}"
+            );
+        }
     }
 }
