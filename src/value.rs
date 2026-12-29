@@ -359,6 +359,7 @@ pub mod serde_impls {
         ser,
     };
 
+    use super::cautious_capacity;
     use crate::{
         Dictionary, Value, date::serde_impls::DATE_NEWTYPE_STRUCT_NAME,
         uid::serde_impls::UID_NEWTYPE_STRUCT_NAME,
@@ -453,7 +454,7 @@ pub mod serde_impls {
                 where
                     A: SeqAccess<'de>,
                 {
-                    let mut vec = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+                    let mut vec = Vec::with_capacity(cautious_capacity(seq.size_hint()));
                     while let Some(elem) = seq.next_element()? {
                         vec.push(elem);
                     }
@@ -653,6 +654,13 @@ impl<'a> From<&'a str> for Value {
     }
 }
 
+/// Collection length hints come from untrusted input so, like serde's `size_hint::cautious`, cap
+/// the preallocation they cause at 1 MiB.
+fn cautious_capacity(len: Option<usize>) -> usize {
+    const MAX_PREALLOCATED_VALUES: usize = 1024 * 1024 / size_of::<Value>();
+    len.unwrap_or(0).min(MAX_PREALLOCATED_VALUES)
+}
+
 enum StackItem {
     Root(Value),
     Array(Vec<Value>),
@@ -718,8 +726,9 @@ impl Builder {
 
 impl Writer for Builder {
     fn write_start_array(&mut self, len: Option<u64>) -> Result<(), Error> {
-        let len = len.and_then(|len| usize::try_from(len).ok()).unwrap_or(0);
-        self.stack.push(StackItem::Array(Vec::with_capacity(len)));
+        let len = len.and_then(|len| usize::try_from(len).ok());
+        self.stack
+            .push(StackItem::Array(Vec::with_capacity(cautious_capacity(len))));
         Ok(())
     }
 
@@ -873,5 +882,14 @@ mod tests {
         let value = Builder::build(events.into_iter().map(Ok));
 
         assert!(value.is_err());
+    }
+
+    #[test]
+    fn builder_ignores_huge_array_len_hint() {
+        let events = vec![StartArray(Some(u64::MAX)), EndCollection];
+
+        let value = Builder::build(events.into_iter().map(Ok));
+
+        assert_eq!(value.unwrap(), Value::Array(Vec::new()));
     }
 }

@@ -1114,6 +1114,15 @@ fn serialize_to_from_value() {
 }
 
 #[test]
+fn deserialize_value_ignores_huge_array_len_hint() {
+    let events = [Event::StartArray(Some(u64::MAX)), Event::EndCollection];
+
+    let value: Value = crate::de::from_stream(events.map(Ok)).unwrap();
+
+    assert_eq!(value, Value::Array(Vec::new()));
+}
+
+#[test]
 fn deserialize_with_trailing_events_fails() {
     let events = [Event::String("Foo".into()), Event::String("Bar".into())];
 
