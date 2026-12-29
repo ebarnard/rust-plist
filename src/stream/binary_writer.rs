@@ -147,7 +147,7 @@ impl<W: Write> BinaryWriter<W> {
     }
 
     fn write_end_collection(&mut self) -> Result<(), Error> {
-        let collection_event_index = self.collection_stack.pop().ok_or_else(|| {
+        let &collection_event_index = self.collection_stack.last().ok_or_else(|| {
             ErrorKind::UnexpectedEventType {
                 expected: EventKind::ValueOrStartCollection,
                 found: EventKind::EndCollection,
@@ -160,18 +160,19 @@ impl<W: Write> BinaryWriter<W> {
             unreachable!("items in `collection_stack` always point to a collection event");
         };
 
+        // Ensure that every dictionary key is paired with a value.
+        if c.ty == CollectionType::Dictionary && !is_even(c.len) {
+            return Err(ErrorKind::UnexpectedEventType {
+                expected: EventKind::DictionaryKeyOrEndCollection,
+                found: EventKind::EndCollection,
+            }
+            .without_position());
+        }
+
+        self.collection_stack.pop();
         c.skip = current_event_index - collection_event_index;
 
         if let CollectionType::Dictionary = c.ty {
-            // Ensure that every dictionary key is paired with a value.
-            if !is_even(c.len) {
-                return Err(ErrorKind::UnexpectedEventType {
-                    expected: EventKind::DictionaryKeyOrEndCollection,
-                    found: EventKind::EndCollection,
-                }
-                .without_position());
-            }
-
             // Fix up the dictionary length. It should contain the number of key-value pairs,
             // not the number of keys and values.
             c.len /= 2;
@@ -702,7 +703,11 @@ impl Value<'_> {
 mod tests {
     use std::{fs::File, io::Cursor, path::Path};
 
-    use crate::{Value, stream::BinaryReader};
+    use super::BinaryWriter;
+    use crate::{
+        Dictionary, Value,
+        stream::{BinaryReader, Writer},
+    };
 
     fn test_roundtrip<P: AsRef<Path>>(path: P) {
         let reader = File::open(path).unwrap();
@@ -758,5 +763,22 @@ mod tests {
             let decoded = Value::from_events(BinaryReader::new(Cursor::new(buf))).unwrap();
             assert_eq!(decoded, array);
         }
+    }
+
+    #[test]
+    fn end_dictionary_with_missing_value_fails_without_corrupting_state() {
+        let mut buf = Vec::new();
+        let mut writer = BinaryWriter::new(&mut buf);
+        writer.write_start_dictionary(None).unwrap();
+        writer.write_string("key".into()).unwrap();
+        assert!(writer.write_end_collection().is_err());
+
+        writer.write_string("value".into()).unwrap();
+        writer.write_end_collection().unwrap();
+
+        let decoded = Value::from_events(BinaryReader::new(Cursor::new(buf))).unwrap();
+        let mut expected = Dictionary::new();
+        expected.insert("key".to_owned(), "value".into());
+        assert_eq!(decoded, Value::Dictionary(expected));
     }
 }
