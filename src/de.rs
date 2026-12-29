@@ -298,7 +298,7 @@ where
     where
         T: de::DeserializeSeed<'de>,
     {
-        seed.deserialize(self)
+        self.with_option_mode(OptionMode::Explicit, |this| seed.deserialize(this))
     }
 
     fn tuple_variant<V>(self, len: usize, visitor: V) -> Result<V::Value, Error>

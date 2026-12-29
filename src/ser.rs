@@ -260,7 +260,7 @@ impl<'a, W: Writer> ser::Serializer for &'a mut Serializer<W> {
     ) -> Result<(), Error> {
         self.write_start_dictionary(Some(1))?;
         self.write_string(variant)?;
-        value.serialize(&mut *self)?;
+        self.serialize_with_option_mode(OptionMode::Explicit, value)?;
         self.write_end_collection()
     }
 
