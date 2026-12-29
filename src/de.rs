@@ -162,7 +162,7 @@ where
 
     forward_to_deserialize_any! {
         bool u8 u16 u32 u64 i8 i16 i32 i64 f32 f64 char str string
-        seq bytes byte_buf map unit_struct
+        seq bytes byte_buf map
         tuple_struct tuple ignored_any identifier
     }
 
@@ -172,6 +172,13 @@ where
     {
         expect!(self.events.next(), EventKind::String);
         visitor.visit_unit()
+    }
+
+    fn deserialize_unit_struct<V>(self, _name: &'static str, visitor: V) -> Result<V::Value, Error>
+    where
+        V: de::Visitor<'de>,
+    {
+        self.deserialize_unit(visitor)
     }
 
     fn deserialize_option<V>(self, visitor: V) -> Result<V::Value, Error>
@@ -298,7 +305,7 @@ where
     where
         T: de::DeserializeSeed<'de>,
     {
-        seed.deserialize(self)
+        self.with_option_mode(OptionMode::Explicit, |this| seed.deserialize(this))
     }
 
     fn tuple_variant<V>(self, len: usize, visitor: V) -> Result<V::Value, Error>
