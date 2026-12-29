@@ -1114,10 +1114,25 @@ fn serialize_to_from_value() {
 }
 
 #[test]
-fn deserialize_value_ignores_huge_array_len_hint() {
-    let events = [Event::StartArray(Some(u64::MAX)), Event::EndCollection];
+fn deserialize_value_ignores_huge_size_hint_from_other_format() {
+    use serde::de::value::{Error, SeqDeserializer};
 
-    let value: Value = crate::de::from_stream(events.map(Ok)).unwrap();
+    struct EmptyWithHugeSizeHint;
+
+    impl Iterator for EmptyWithHugeSizeHint {
+        type Item = i64;
+
+        fn next(&mut self) -> Option<i64> {
+            None
+        }
+
+        fn size_hint(&self) -> (usize, Option<usize>) {
+            (usize::MAX, Some(usize::MAX))
+        }
+    }
+
+    let deserializer = SeqDeserializer::<_, Error>::new(EmptyWithHugeSizeHint);
+    let value = Value::deserialize(deserializer).unwrap();
 
     assert_eq!(value, Value::Array(Vec::new()));
 }
