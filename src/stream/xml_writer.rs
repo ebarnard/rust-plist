@@ -260,7 +260,14 @@ impl<W: Write> Writer for XmlWriter<W> {
 
     fn write_date(&mut self, value: Date) -> Result<(), Error> {
         self.write_value_event(EventKind::Date, |this| {
-            this.write_element_and_value("date", &value.to_xml_format())
+            // Apple's parsers reject fractional seconds. Dropping them rounds towards
+            // negative infinity, like Apple's own XML writer.
+            let mut date = value.to_xml_format();
+            if let Some(dot) = date.find('.') {
+                date.truncate(dot);
+                date.push('Z');
+            }
+            this.write_element_and_value("date", &date)
         })
     }
 
@@ -475,6 +482,47 @@ mod tests {
         let actual = events_to_xml(plist, XmlWriteOptions::default().root_element(false));
 
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn date_truncates_fractional_seconds() {
+        let cases = [
+            // After 2001 epoch
+            (819_900_000.25, "2026-12-25T14:00:00Z"),
+            (819_900_000.0, "2026-12-25T14:00:00Z"),
+            (819_900_000.999_999, "2026-12-25T14:00:00Z"),
+            // At and after 2001 epoch
+            (0.0, "2001-01-01T00:00:00Z"),
+            (0.999_999, "2001-01-01T00:00:00Z"),
+            // Before 2001 epoch (between 1970 and 2001)
+            (-0.000_001, "2000-12-31T23:59:59Z"),
+            (-0.5, "2000-12-31T23:59:59Z"),
+            (-0.999_999, "2000-12-31T23:59:59Z"),
+            (-1.0, "2000-12-31T23:59:59Z"),
+            (-1.5, "2000-12-31T23:59:58Z"),
+            // At and before 1970 epoch
+            (-978_307_200.0, "1970-01-01T00:00:00Z"),
+            (-978_307_200.000_001, "1969-12-31T23:59:59Z"),
+            (-978_307_200.5, "1969-12-31T23:59:59Z"),
+            (-1_000_000_000.25, "1969-04-24T22:13:19Z"),
+        ];
+
+        for (secs, expected) in cases {
+            let date = Date::from_seconds_since_plist_epoch(secs).unwrap();
+            let actual = events_to_xml(
+                [Event::Date(date)],
+                XmlWriteOptions::default().root_element(false),
+            );
+            assert_eq!(actual, format!("<date>{expected}</date>"), "secs={secs}");
+        }
+
+        // Sub-microsecond precision (nanoseconds) also truncates down
+        let nano_date = Date::from_xml_format("2026-12-25T14:00:00.999999999Z").unwrap();
+        let actual = events_to_xml(
+            [Event::Date(nano_date)],
+            XmlWriteOptions::default().root_element(false),
+        );
+        assert_eq!(actual, "<date>2026-12-25T14:00:00Z</date>");
     }
 
     fn events_to_xml<'event>(
