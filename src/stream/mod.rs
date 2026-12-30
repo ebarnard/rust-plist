@@ -347,11 +347,15 @@ impl<R: Read + Seek> Reader<R> {
     }
 
     fn is_binary(reader: &mut R) -> Result<bool, Error> {
-        let mut magic = [0; 8];
-        reader.read_exact(&mut magic).map_err(from_io_offset_0)?;
+        // ASCII plists can be shorter than the magic bytes, so reaching the end early isn't an error.
+        let mut magic = Vec::with_capacity(8);
+        reader
+            .take(8)
+            .read_to_end(&mut magic)
+            .map_err(from_io_offset_0)?;
         reader.rewind().map_err(from_io_offset_0)?;
 
-        Ok(&magic == b"bplist00")
+        Ok(magic == b"bplist00")
     }
 }
 
@@ -416,7 +420,7 @@ pub(crate) mod private {
 
 #[cfg(test)]
 mod tests {
-    use std::fs::File;
+    use std::{fs::File, io::Cursor};
 
     use super::{Event::*, *};
 
@@ -483,6 +487,32 @@ mod tests {
 
         assert!(matches!(streaming_parser.0, ReaderInner::Ascii(_)));
         assert_eq!(events.unwrap(), ANIMALS_PLIST_EVENTS);
+    }
+
+    #[test]
+    fn autodetect_ascii_shorter_than_binary_magic() {
+        let cases: &[(&str, &[OwnedEvent])] = &[
+            ("{}", &[StartDictionary(None), EndCollection]),
+            ("()", &[StartArray(None), EndCollection]),
+            ("a", &[String(Cow::Borrowed("a"))]),
+            (
+                "{a=b;}",
+                &[
+                    StartDictionary(None),
+                    String(Cow::Borrowed("a")),
+                    String(Cow::Borrowed("b")),
+                    EndCollection,
+                ],
+            ),
+        ];
+
+        for (plist, expected) in cases {
+            let mut streaming_parser = Reader::new(Cursor::new(plist));
+            let events: Result<Vec<_>, _> = streaming_parser.by_ref().collect();
+
+            assert!(matches!(streaming_parser.0, ReaderInner::Ascii(_)));
+            assert_eq!(events.unwrap(), *expected);
+        }
     }
 }
 
