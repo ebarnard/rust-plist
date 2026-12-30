@@ -347,15 +347,16 @@ impl<R: Read + Seek> Reader<R> {
     }
 
     fn is_binary(reader: &mut R) -> Result<bool, Error> {
-        // ASCII plists can be shorter than the magic bytes, so reaching the end early isn't an error.
-        let mut magic = Vec::with_capacity(8);
-        reader
-            .take(8)
-            .read_to_end(&mut magic)
-            .map_err(from_io_offset_0)?;
+        let mut magic = [0; 8];
+        let is_binary = match reader.read_exact(&mut magic) {
+            Ok(()) => &magic == b"bplist00",
+            // ASCII plists can be shorter than the magic bytes.
+            Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => false,
+            Err(err) => return Err(from_io_offset_0(err)),
+        };
         reader.rewind().map_err(from_io_offset_0)?;
 
-        Ok(magic == b"bplist00")
+        Ok(is_binary)
     }
 }
 
