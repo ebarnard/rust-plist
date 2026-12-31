@@ -11,7 +11,7 @@ use crate::{
     error::{Error, ErrorKind},
     stream::{Event, OwnedEvent},
 };
-use std::io::Read;
+use std::{io::Read, mem};
 
 pub struct AsciiReader<R: Read> {
     reader: R,
@@ -21,6 +21,9 @@ pub struct AsciiReader<R: Read> {
     peeked_char: Option<u8>,
 
     current_char: Option<u8>,
+
+    /// Whether the next string is a dictionary key, i.e. follows a `{` or `;`.
+    expect_key: bool,
 }
 
 impl<R: Read> AsciiReader<R> {
@@ -30,6 +33,7 @@ impl<R: Read> AsciiReader<R> {
             current_pos: 0,
             peeked_char: None,
             current_char: None,
+            expect_key: false,
         }
     }
 
@@ -80,8 +84,13 @@ impl<R: Read> AsciiReader<R> {
     /// > format fragile. You may see strings containing unreadable sequences of
     /// > ASCII characters; these are used to represent Unicode characters
     ///
-    /// This function will naively try to convert the string to Integer.
+    /// This function will naively try to convert the string to Integer, unless it is a dictionary
+    /// key or has more digits than a `u64` can have. The latter are IDs with leading zeros, such as
+    /// the 24 digit object IDs in Xcode's `project.pbxproj`.
     fn unquoted_string_literal(&mut self, first: u8) -> Result<Option<OwnedEvent>, Error> {
+        const MAX_INTEGER_LEN: usize = 20;
+
+        let is_key = mem::take(&mut self.expect_key);
         let mut acc: Vec<u8> = Vec::new();
         acc.push(first);
 
@@ -113,6 +122,10 @@ impl<R: Read> AsciiReader<R> {
 
         let string_literal =
             String::from_utf8(acc).map_err(|_e| self.error(ErrorKind::InvalidUtf8AsciiStream))?;
+
+        if is_key || string_literal.len() > MAX_INTEGER_LEN {
+            return Ok(Some(Event::String(string_literal.into())));
+        }
 
         // Not ideal but does the trick for now
         match Integer::from_str(&string_literal) {
@@ -198,6 +211,7 @@ impl<R: Read> AsciiReader<R> {
     /// (as in `unquoted_string_literal`), so multi-byte characters survive;
     /// escape sequences are appended already UTF-8 encoded.
     fn quoted_string_literal(&mut self, quote: u8) -> Result<Option<OwnedEvent>, Error> {
+        self.expect_key = false;
         let mut acc: Vec<u8> = Vec::new();
 
         loop {
@@ -315,8 +329,14 @@ impl<R: Read> AsciiReader<R> {
             match c {
                 // Single char tokens
                 b'(' => return Ok(Some(Event::StartArray(None))),
-                b'{' => return Ok(Some(Event::StartDictionary(None))),
-                b')' | b'}' => return Ok(Some(Event::EndCollection)),
+                b'{' => {
+                    self.expect_key = true;
+                    return Ok(Some(Event::StartDictionary(None)));
+                }
+                b')' | b'}' => {
+                    self.expect_key = false;
+                    return Ok(Some(Event::EndCollection));
+                }
                 b'\'' | b'"' => return self.quoted_string_literal(c),
                 b'/' => {
                     match self.potential_comment() {
@@ -325,7 +345,8 @@ impl<R: Read> AsciiReader<R> {
                         Err(e) => return Err(e),
                     }
                 }
-                b',' | b';' | b'=' => { /* consume these without emitting anything */ }
+                b';' => self.expect_key = true,
+                b',' | b'=' => { /* consume these without emitting anything */ }
                 b' ' | b'\r' | b'\t' | b'\n' => { /* whitespace is not significant */ }
                 _ => return self.unquoted_string_literal(c),
             }
@@ -562,6 +583,61 @@ mod tests {
             String("James".into()),
             String("age".into()),
             Integer(42.into()),
+            EndCollection,
+        ];
+
+        assert_eq!(events, comparison);
+    }
+
+    #[test]
+    fn numeric_dictionary_keys_are_strings() {
+        let plist = br#"{
+            10 = 1; /* comment */ 007 = 2;
+            0x1F = ({ 3 = 4; }, 5);
+            "6" = 7;
+            8 /* comment */ = { 9 = a; };
+        }"#;
+        let streaming_parser = AsciiReader::new(&plist[..]);
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
+
+        let comparison = &[
+            StartDictionary(None),
+            String("10".into()),
+            Integer(1.into()),
+            String("007".into()),
+            Integer(2.into()),
+            String("0x1F".into()),
+            StartArray(None),
+            StartDictionary(None),
+            String("3".into()),
+            Integer(4.into()),
+            EndCollection,
+            Integer(5.into()),
+            EndCollection,
+            String("6".into()),
+            Integer(7.into()),
+            String("8".into()),
+            StartDictionary(None),
+            String("9".into()),
+            String("a".into()),
+            EndCollection,
+            EndCollection,
+        ];
+
+        assert_eq!(events, comparison);
+    }
+
+    #[test]
+    fn digits_longer_than_an_integer_are_strings() {
+        let plist = b"(000000000000000000000001, 18446744073709551615, -9223372036854775808)";
+        let streaming_parser = AsciiReader::new(&plist[..]);
+        let events: Vec<OwnedEvent> = streaming_parser.map(|e| e.unwrap()).collect();
+
+        let comparison = &[
+            StartArray(None),
+            String("000000000000000000000001".into()),
+            Integer(u64::MAX.into()),
+            Integer(i64::MIN.into()),
             EndCollection,
         ];
 
