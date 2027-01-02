@@ -210,7 +210,7 @@ impl<W: Write> Writer for XmlWriter<W> {
                 }
                 _ => {}
             }
-            match (this.stack.pop(), this.expecting_key) {
+            match (this.stack.last(), this.expecting_key) {
                 (Some(Element::Dictionary), true) => {
                     this.end_element("dict")?;
                 }
@@ -225,6 +225,7 @@ impl<W: Write> Writer for XmlWriter<W> {
                     .without_position());
                 }
             }
+            this.stack.pop();
             this.expecting_key = this.stack.last() == Some(&Element::Dictionary);
             Ok(())
         })
@@ -475,6 +476,27 @@ mod tests {
         let actual = events_to_xml(plist, XmlWriteOptions::default().root_element(false));
 
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn end_dictionary_with_missing_value_fails_without_corrupting_state() {
+        let mut cursor = Cursor::new(Vec::new());
+        let mut writer = XmlWriter::new_with_options(
+            &mut cursor,
+            &XmlWriteOptions::default().root_element(false),
+        );
+        writer.write_start_dictionary(None).unwrap();
+        writer.write_string("key".into()).unwrap();
+        assert!(writer.write_end_collection().is_err());
+
+        writer.write_string("value".into()).unwrap();
+        writer.write_end_collection().unwrap();
+
+        let expected = "<dict>
+\t<key>key</key>
+\t<string>value</string>
+</dict>";
+        assert_eq!(String::from_utf8(cursor.into_inner()).unwrap(), expected);
     }
 
     fn events_to_xml<'event>(
