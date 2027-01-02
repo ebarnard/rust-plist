@@ -43,6 +43,11 @@ use crate::{
 /// EndDictionary
 /// ```
 ///
+/// ## Lengths
+///
+/// The length in `StartArray` and `StartDictionary`, if present, must be the exact number of
+/// elements or key-value pairs in the collection. Consumers may preallocate from it.
+///
 /// ## Lifetimes
 ///
 /// This type has a lifetime parameter; during serialization, data is borrowed

@@ -453,7 +453,13 @@ pub mod serde_impls {
                 where
                     A: SeqAccess<'de>,
                 {
-                    let mut vec = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+                    // Other formats can take the size hint from untrusted input, so cap the
+                    // preallocation at 1 MiB like serde's own `Vec` impl.
+                    let capacity = seq
+                        .size_hint()
+                        .unwrap_or(0)
+                        .min(1024 * 1024 / size_of::<Value>());
+                    let mut vec = Vec::with_capacity(capacity);
                     while let Some(elem) = seq.next_element()? {
                         vec.push(elem);
                     }
@@ -718,8 +724,14 @@ impl Builder {
 
 impl Writer for Builder {
     fn write_start_array(&mut self, len: Option<u64>) -> Result<(), Error> {
-        let len = len.and_then(|len| usize::try_from(len).ok()).unwrap_or(0);
-        self.stack.push(StackItem::Array(Vec::with_capacity(len)));
+        let mut array = Vec::new();
+        if let Some(len) = len {
+            usize::try_from(len)
+                .ok()
+                .and_then(|len| array.try_reserve_exact(len).ok())
+                .ok_or_else(|| ErrorKind::ObjectTooLarge.without_position())?;
+        }
+        self.stack.push(StackItem::Array(array));
         Ok(())
     }
 
@@ -873,5 +885,17 @@ mod tests {
         let value = Builder::build(events.into_iter().map(Ok));
 
         assert!(value.is_err());
+    }
+
+    #[test]
+    fn builder_rejects_unallocatable_array_len() {
+        let events = vec![StartArray(Some(u64::MAX)), EndCollection];
+
+        let value = Builder::build(events.into_iter().map(Ok));
+
+        assert!(matches!(
+            value.unwrap_err().kind(),
+            ErrorKind::ObjectTooLarge
+        ));
     }
 }
